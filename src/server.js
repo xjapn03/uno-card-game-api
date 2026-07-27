@@ -1,0 +1,20 @@
+import { app } from "./app.js";
+import { env } from "./config/env.js";
+import { connectDatabase } from "./config/database.js";
+import { syncModels } from "./models/index.js";
+
+const startServer = async () => {
+  try {
+    await connectDatabase();
+    await syncModels();
+
+    app.listen(env.port, () => {
+      console.log(`Servidor corriendo en http://localhost:${env.port}`);
+    });
+  } catch (error) {
+    console.error("No fue posible iniciar el servidor:", error.message);
+    process.exit(1);
+  }
+};
+
+startServer();
