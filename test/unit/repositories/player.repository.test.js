@@ -17,27 +17,131 @@ describe("player.repository", () => {
     jest.clearAllMocks();
   });
 
-  test("createPlayer llama a Player.create y retorna un objeto plano", async () => {
-    // Arrange
-    const mockPlayer = { toJSON: () => ({ id: 1, name: "Alice" }) };
-    Player.create.mockResolvedValue(mockPlayer);
+  describe("createPlayer", () => {
+    test("llama a Player.create y retorna un objeto plano", async () => {
+      // Arrange
+      const mockPlayer = { toJSON: () => ({ id: 1, name: "Alice" }) };
+      Player.create.mockResolvedValue(mockPlayer);
 
-    // Act
-    const result = await createPlayer({ name: "Alice" });
+      // Act
+      const result = await createPlayer({ name: "Alice" });
 
-    // Assert
-    expect(Player.create).toHaveBeenCalledWith({ name: "Alice" });
-    expect(result).toEqual({ id: 1, name: "Alice" });
+      // Assert
+      expect(Player.create).toHaveBeenCalledWith({ name: "Alice" });
+      expect(result).toEqual({ id: 1, name: "Alice" });
+    });
   });
 
-  test("findPlayerById retorna null cuando no existe", async () => {
-    // Arrange
-    Player.findByPk.mockResolvedValue(null);
+  describe("findAllPlayers", () => {
+    test("llama a Player.findAll y retorna un arreglo de objetos planos", async () => {
+      // Arrange
+      const mockPlayers = [
+        { toJSON: () => ({ id: 1, name: "Alice" }) },
+        { toJSON: () => ({ id: 2, name: "Bob" }) },
+      ];
+      Player.findAll.mockResolvedValue(mockPlayers);
 
-    // Act
-    const result = await findPlayerById(99);
+      // Act
+      const result = await findAllPlayers();
 
-    // Assert
-    expect(result).toBeNull();
+      // Assert
+      expect(Player.findAll).toHaveBeenCalledTimes(1);
+      expect(result).toEqual([
+        { id: 1, name: "Alice" },
+        { id: 2, name: "Bob" },
+      ]);
+    });
+
+    test("retorna un arreglo vacio cuando no hay jugadores", async () => {
+      // Arrange
+      Player.findAll.mockResolvedValue([]);
+
+      // Act
+      const result = await findAllPlayers();
+
+      // Assert
+      expect(result).toEqual([]);
+    });
+  });
+
+  describe("findPlayerById", () => {
+    test("llama a Player.findByPk y retorna un objeto plano cuando existe", async () => {
+      // Arrange
+      const mockPlayer = { toJSON: () => ({ id: 1, name: "Alice" }) };
+      Player.findByPk.mockResolvedValue(mockPlayer);
+
+      // Act
+      const result = await findPlayerById(1);
+
+      // Assert
+      expect(Player.findByPk).toHaveBeenCalledWith(1);
+      expect(result).toEqual({ id: 1, name: "Alice" });
+    });
+
+    test("retorna null cuando no existe", async () => {
+      // Arrange
+      Player.findByPk.mockResolvedValue(null);
+
+      // Act
+      const result = await findPlayerById(99);
+
+      // Assert
+      expect(result).toBeNull();
+    });
+  });
+
+  describe("updatePlayerById", () => {
+    test("actualiza el jugador y retorna un objeto plano cuando existe", async () => {
+      // Arrange
+      const mockUpdated = { toJSON: () => ({ id: 1, name: "Alice Updated" }) };
+      const mockPlayer = { update: jest.fn().mockResolvedValue(mockUpdated) };
+      Player.findByPk.mockResolvedValue(mockPlayer);
+
+      // Act
+      const result = await updatePlayerById(1, { name: "Alice Updated" });
+
+      // Assert
+      expect(Player.findByPk).toHaveBeenCalledWith(1);
+      expect(mockPlayer.update).toHaveBeenCalledWith({ name: "Alice Updated" });
+      expect(result).toEqual({ id: 1, name: "Alice Updated" });
+    });
+
+    test("retorna null cuando el jugador no existe", async () => {
+      // Arrange
+      Player.findByPk.mockResolvedValue(null);
+
+      // Act
+      const result = await updatePlayerById(99, { name: "Alice" });
+
+      // Assert
+      expect(result).toBeNull();
+    });
+  });
+
+  describe("deletePlayerById", () => {
+    test("elimina el jugador y retorna true cuando existe", async () => {
+      // Arrange
+      const mockPlayer = { destroy: jest.fn().mockResolvedValue(undefined) };
+      Player.findByPk.mockResolvedValue(mockPlayer);
+
+      // Act
+      const result = await deletePlayerById(1);
+
+      // Assert
+      expect(Player.findByPk).toHaveBeenCalledWith(1);
+      expect(mockPlayer.destroy).toHaveBeenCalledTimes(1);
+      expect(result).toBe(true);
+    });
+
+    test("retorna false cuando el jugador no existe", async () => {
+      // Arrange
+      Player.findByPk.mockResolvedValue(null);
+
+      // Act
+      const result = await deletePlayerById(99);
+
+      // Assert
+      expect(result).toBe(false);
+    });
   });
 });
