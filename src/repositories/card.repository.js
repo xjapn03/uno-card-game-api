@@ -1,4 +1,6 @@
+import { ForeignKeyConstraintError } from "sequelize";
 import { Card } from "../models/index.js";
+import { ForeignKeyViolationError } from "../errors/index.js";
 
 // Capa de acceso a datos: unico lugar donde se habla directamente con Sequelize.
 // Cada funcion retorna datos "planos" (toJSON) para no exponer instancias de Sequelize
@@ -6,8 +8,21 @@ import { Card } from "../models/index.js";
 
 const toPlainObject = (instance) => (instance ? instance.toJSON() : null);
 
+// Traduce errores especificos del ORM a errores de dominio.
+// Los errores desconocidos se re-lanzan para no ocultar fallos reales.
+const translateForeignKeyError = async (operation) => {
+  try {
+    return await operation();
+  } catch (error) {
+    if (error instanceof ForeignKeyConstraintError) {
+      throw new ForeignKeyViolationError("El juego especificado (gameId) no existe.");
+    }
+    throw error;
+  }
+};
+
 export const createCard = async (cardData) => {
-  const card = await Card.create(cardData);
+  const card = await translateForeignKeyError(() => Card.create(cardData));
   return toPlainObject(card);
 };
 
@@ -25,7 +40,7 @@ export const updateCardById = async (id, cardData) => {
   const card = await Card.findByPk(id);
   if (!card) return null;
 
-  const updatedCard = await card.update(cardData);
+  const updatedCard = await translateForeignKeyError(() => card.update(cardData));
   return toPlainObject(updatedCard);
 };
 
