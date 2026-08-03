@@ -44,7 +44,7 @@ Cada capa solo conoce a la capa inmediatamente inferior, lo que facilita testear
 | Entidad | Endpoint base | Estado |
 |---|---|---|
 | Players | `/api/players` | Implementado |
-| Games | `/api/games` | Pendiente |
+| Games | `/api/games` | Implementado |
 | Cards | `/api/cards` | Pendiente |
 | Scores | `/api/scores` | Pendiente |
 
@@ -76,6 +76,41 @@ Ejemplo de creación:
   "name": "Alice",
   "age": 28,
   "email": "alice@example.com",
+  "createdAt": "2026-08-03T10:00:00.000Z",
+  "updatedAt": "2026-08-03T10:00:00.000Z"
+}
+```
+
+### Endpoints de Games
+
+| Método | Ruta | Descripción | Respuestas |
+|---|---|---|---|
+| `POST` | `/api/games` | Crea un juego | `201` / `400` |
+| `GET` | `/api/games` | Lista todos los juegos | `200` |
+| `GET` | `/api/games/:id` | Obtiene un juego por id | `200` / `404` |
+| `PUT` | `/api/games/:id` | Actualiza un juego | `200` / `400` / `404` |
+| `DELETE` | `/api/games/:id` | Elimina un juego | `204` / `404` |
+
+El campo `status` acepta los valores `waiting`, `active` o `finished`. El campo `maxPlayers` debe ser un entero positivo.
+
+Ejemplo de creación:
+
+```json
+// POST /api/games
+{
+  "title": "UNO",
+  "status": "active",
+  "maxPlayers": 4
+}
+```
+
+```json
+// 201 Created
+{
+  "id": 1,
+  "title": "UNO",
+  "status": "active",
+  "maxPlayers": 4,
   "createdAt": "2026-08-03T10:00:00.000Z",
   "updatedAt": "2026-08-03T10:00:00.000Z"
 }
