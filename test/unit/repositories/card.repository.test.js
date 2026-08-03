@@ -1,4 +1,5 @@
 import { jest } from "@jest/globals";
+import { ForeignKeyConstraintError } from "sequelize";
 
 jest.unstable_mockModule("../../../src/models/index.js", () => ({
   Card: {
@@ -11,6 +12,12 @@ jest.unstable_mockModule("../../../src/models/index.js", () => ({
 const { Card } = await import("../../../src/models/index.js");
 const { createCard, findAllCards, findCardById, updateCardById, deleteCardById } =
   await import("../../../src/repositories/card.repository.js");
+
+const createForeignKeyError = () => {
+  const error = new Error("insert or update on table cards violates foreign key constraint");
+  Object.setPrototypeOf(error, ForeignKeyConstraintError.prototype);
+  return error;
+};
 
 describe("card.repository", () => {
   beforeEach(() => {
@@ -30,6 +37,17 @@ describe("card.repository", () => {
       // Assert
       expect(Card.create).toHaveBeenCalledWith(cardData);
       expect(result).toEqual({ id: 1, color: "blue", value: "3", gameId: 1 });
+    });
+
+    test("lanza ForeignKeyViolationError cuando Card.create viola la constraint de gameId", async () => {
+      // Arrange
+      Card.create.mockRejectedValue(createForeignKeyError());
+
+      // Act
+      const promise = createCard({ color: "blue", value: "3", gameId: 999 });
+
+      // Assert
+      await expect(promise).rejects.toThrow("El juego especificado (gameId) no existe.");
     });
   });
 
@@ -105,6 +123,18 @@ describe("card.repository", () => {
       expect(Card.findByPk).toHaveBeenCalledWith(1);
       expect(mockCard.update).toHaveBeenCalledWith({ color: "green" });
       expect(result).toEqual({ id: 1, color: "green", value: "3", gameId: 1 });
+    });
+
+    test("lanza ForeignKeyViolationError cuando card.update viola la constraint de gameId", async () => {
+      // Arrange
+      const mockCard = { update: jest.fn().mockRejectedValue(createForeignKeyError()) };
+      Card.findByPk.mockResolvedValue(mockCard);
+
+      // Act
+      const promise = updateCardById(1, { gameId: 999 });
+
+      // Assert
+      await expect(promise).rejects.toThrow("El juego especificado (gameId) no existe.");
     });
 
     test("retorna null cuando la carta no existe", async () => {

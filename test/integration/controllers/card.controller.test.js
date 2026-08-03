@@ -50,6 +50,23 @@ describe("cards.controller (integracion)", () => {
       expect(response.status).toBe(400);
       expect(response.body.errors).toContain("El color debe ser red, yellow, green, blue o wild.");
     });
+
+    test("retorna 400 cuando el gameId no existe (foreign key violation)", async () => {
+      // Arrange
+      registerCard.mockResolvedValue({
+        success: false,
+        errors: ["El juego especificado (gameId) no existe."],
+      });
+
+      // Act
+      const response = await request(app)
+        .post("/api/cards")
+        .send({ color: "blue", value: "3", gameId: 999 });
+
+      // Assert
+      expect(response.status).toBe(400);
+      expect(response.body.errors).toContain("El juego especificado (gameId) no existe.");
+    });
   });
 
   describe("GET /api/cards", () => {

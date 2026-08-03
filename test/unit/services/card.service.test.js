@@ -1,4 +1,5 @@
 import { jest } from "@jest/globals";
+import { ForeignKeyViolationError } from "../../../src/errors/index.js";
 
 jest.unstable_mockModule("../../../src/repositories/card.repository.js", () => ({
   createCard: jest.fn(),
@@ -154,6 +155,21 @@ describe("card.service", () => {
       expect(result.success).toBe(false);
       expect(result.errors.length).toBeGreaterThan(0);
     });
+
+    test("retorna errors cuando el repositorio lanza ForeignKeyViolationError", async () => {
+      // Arrange
+      const cardData = { color: "blue", value: "3", gameId: 999 };
+      createCard.mockRejectedValue(
+        new ForeignKeyViolationError("El juego especificado (gameId) no existe.")
+      );
+
+      // Act
+      const result = await registerCard(cardData);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.errors).toContain("El juego especificado (gameId) no existe.");
+    });
   });
 
   describe("listCards", () => {
@@ -239,6 +255,21 @@ describe("card.service", () => {
       // Assert
       expect(result.success).toBe(false);
       expect(result.errors).toContain("Carta no encontrada.");
+    });
+
+    test("retorna errors cuando el repositorio lanza ForeignKeyViolationError al actualizar", async () => {
+      // Arrange
+      const cardData = { color: "blue", value: "3", gameId: 999 };
+      updateCardById.mockRejectedValue(
+        new ForeignKeyViolationError("El juego especificado (gameId) no existe.")
+      );
+
+      // Act
+      const result = await editCard(1, cardData);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.errors).toContain("El juego especificado (gameId) no existe.");
     });
   });
 
