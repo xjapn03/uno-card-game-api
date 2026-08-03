@@ -14,7 +14,7 @@ Construir una API REST en Node.js que permita:
 Todo esto respetando una **arquitectura de tres capas** (presentación, lógica de negocio y acceso a datos), usando un **ORM** para la persistencia y priorizando funciones puras siempre que sea posible.
 
 
-## Arquitectura planeada
+## Arquitectura
 
 ```
 src/
@@ -26,13 +26,20 @@ src/
   routes/        -> definición de endpoints
   app.js         -> configuración de Express
   server.js      -> punto de entrada, conecta DB y levanta el servidor
+test/
+  unit/          -> tests de servicios y repositorios con dependencias mockeadas
+    services/
+    repositories/
+  integration/   -> tests de endpoints con Supertest
+    controllers/
 ```
 
 **Flujo de una petición:** `routes -> controller -> service -> repository -> modelo (Sequelize) -> base de datos`
 
 Cada capa solo conoce a la capa inmediatamente inferior, lo que facilita testear, mantener y escalar el proyecto.
 
-## Entidades y endpoints planeados
+
+## Entidades y endpoints
 
 | Entidad | Endpoint base | Estado |
 |---|---|---|
@@ -40,6 +47,56 @@ Cada capa solo conoce a la capa inmediatamente inferior, lo que facilita testear
 | Games | `/api/games` | Pendiente |
 | Cards | `/api/cards` | Pendiente |
 | Scores | `/api/scores` | Pendiente |
+
+### Endpoints de Players
+
+| Método | Ruta | Descripción | Respuestas |
+|---|---|---|---|
+| `POST` | `/api/players` | Crea un jugador | `201` / `400` |
+| `GET` | `/api/players` | Lista todos los jugadores | `200` |
+| `GET` | `/api/players/:id` | Obtiene un jugador por id | `200` / `404` |
+| `PUT` | `/api/players/:id` | Actualiza un jugador | `200` / `400` / `404` |
+| `DELETE` | `/api/players/:id` | Elimina un jugador | `204` / `404` |
+
+Ejemplo de creación:
+
+```json
+// POST /api/players
+{
+  "name": "Alice",
+  "age": 28,
+  "email": "alice@example.com"
+}
+```
+
+```json
+// 201 Created
+{
+  "id": 1,
+  "name": "Alice",
+  "age": 28,
+  "email": "alice@example.com",
+  "createdAt": "2026-08-03T10:00:00.000Z",
+  "updatedAt": "2026-08-03T10:00:00.000Z"
+}
+```
+
+
+## Tests
+
+Los tests están organizados en la carpeta `test/` separando **unitarios** (con dependencias externas mockeadas) de **integración** (endpoints reales vía Supertest). Se usa el patrón **AAA** (Arrange, Act, Assert).
+
+```bash
+# Ejecutar toda la suite
+npm test
+
+# Ejecutar solo unitarios
+npx jest test/unit
+
+# Ejecutar solo integración
+npx jest test/integration
+```
+
 
 ## Requisitos
 
