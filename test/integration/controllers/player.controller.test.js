@@ -1,7 +1,7 @@
 import { jest } from "@jest/globals";
 import request from "supertest";
 
-jest.unstable_mockModule("../services/player.service.js", () => ({
+jest.unstable_mockModule("../../../src/services/player.service.js", () => ({
   registerPlayer: jest.fn(),
   listPlayers: jest.fn(),
   getPlayer: jest.fn(),
@@ -9,8 +9,9 @@ jest.unstable_mockModule("../services/player.service.js", () => ({
   removePlayer: jest.fn(),
 }));
 
-const { registerPlayer } = await import("../services/player.service.js");
-const { app } = await import("../app.js");
+const { registerPlayer, listPlayers, getPlayer, editPlayer, removePlayer } =
+  await import("../../../src/services/player.service.js");
+const { app } = await import("../../../src/app.js");
 
 describe("POST /api/players", () => {
   test("retorna 201 y el jugador creado cuando los datos son validos", async () => {

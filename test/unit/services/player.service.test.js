@@ -1,4 +1,4 @@
-import { validatePlayerData } from "./player.service.js";
+import { validatePlayerData } from "../../../src/services/player.service.js";
 
 describe("player.service", () => {
   describe("validatePlayerData", () => {
