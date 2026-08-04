@@ -45,7 +45,7 @@ Cada capa solo conoce a la capa inmediatamente inferior, lo que facilita testear
 |---|---|---|
 | Players | `/api/players` | Implementado |
 | Games | `/api/games` | Implementado |
-| Cards | `/api/cards` | Pendiente |
+| Cards | `/api/cards` | Implementado |
 | Scores | `/api/scores` | Pendiente |
 
 ### Endpoints de Players
@@ -111,6 +111,41 @@ Ejemplo de creación:
   "title": "UNO",
   "status": "active",
   "maxPlayers": 4,
+  "createdAt": "2026-08-03T10:00:00.000Z",
+  "updatedAt": "2026-08-03T10:00:00.000Z"
+}
+```
+
+### Endpoints de Cards
+
+| Método | Ruta | Descripción | Respuestas |
+|---|---|---|---|
+| `POST` | `/api/cards` | Crea una carta | `201` / `400` |
+| `GET` | `/api/cards` | Lista todas las cartas | `200` |
+| `GET` | `/api/cards/:id` | Obtiene una carta por id | `200` / `404` |
+| `PUT` | `/api/cards/:id` | Actualiza una carta | `200` / `400` / `404` |
+| `DELETE` | `/api/cards/:id` | Elimina una carta | `204` / `404` |
+
+El campo `color` acepta los valores `red`, `yellow`, `green`, `blue` o `wild`. El campo `gameId` es obligatorio (una carta pertenece a un juego).
+
+Ejemplo de creación:
+
+```json
+// POST /api/cards
+{
+  "color": "blue",
+  "value": "3",
+  "gameId": 1
+}
+```
+
+```json
+// 201 Created
+{
+  "id": 1,
+  "color": "blue",
+  "value": "3",
+  "gameId": 1,
   "createdAt": "2026-08-03T10:00:00.000Z",
   "updatedAt": "2026-08-03T10:00:00.000Z"
 }
