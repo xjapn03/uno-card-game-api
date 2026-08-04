@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "UNO Capstone API",
-    "description": "Coleccion de la API de UNO Capstone. Incluye endpoints de Players, Games y Cards. Scores se agregaran en proximas entregas.",
+    "description": "Coleccion de la API de UNO Capstone. Incluye endpoints de Players, Games, Cards y Scores.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -151,6 +151,56 @@
           "request": {
             "method": "DELETE",
             "url": { "raw": "{{baseUrl}}/api/cards/1", "host": ["{{baseUrl}}"], "path": ["api", "cards", "1"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Scores",
+      "item": [
+        {
+          "name": "Create Score",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"playerId\": 1,\n  \"gameId\": 1,\n  \"score\": 200\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/scores", "host": ["{{baseUrl}}"], "path": ["api", "scores"] }
+          }
+        },
+        {
+          "name": "Get All Scores",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/scores", "host": ["{{baseUrl}}"], "path": ["api", "scores"] }
+          }
+        },
+        {
+          "name": "Get Score By Id",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/scores/1", "host": ["{{baseUrl}}"], "path": ["api", "scores", "1"] }
+          }
+        },
+        {
+          "name": "Update Score",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"playerId\": 1,\n  \"gameId\": 1,\n  \"score\": 250\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/scores/1", "host": ["{{baseUrl}}"], "path": ["api", "scores", "1"] }
+          }
+        },
+        {
+          "name": "Delete Score",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/api/scores/1", "host": ["{{baseUrl}}"], "path": ["api", "scores", "1"] }
           }
         }
       ]

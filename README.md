@@ -46,7 +46,7 @@ Cada capa solo conoce a la capa inmediatamente inferior, lo que facilita testear
 | Players | `/api/players` | Implementado |
 | Games | `/api/games` | Implementado |
 | Cards | `/api/cards` | Implementado |
-| Scores | `/api/scores` | Pendiente |
+| Scores | `/api/scores` | Implementado |
 
 ### Endpoints de Players
 
@@ -148,6 +148,40 @@ Ejemplo de creación:
   "gameId": 1,
   "createdAt": "2026-08-03T10:00:00.000Z",
   "updatedAt": "2026-08-03T10:00:00.000Z"
+}
+```
+
+### Endpoints de Scores
+
+| Método | Ruta | Descripción | Respuestas |
+|---|---|---|---|
+| `POST` | `/api/scores` | Registra un score | `201` / `400` |
+| `GET` | `/api/scores` | Lista todos los scores | `200` |
+| `GET` | `/api/scores/:id` | Obtiene un score por id | `200` / `404` |
+| `PUT` | `/api/scores/:id` | Actualiza un score | `200` / `400` / `404` |
+| `DELETE` | `/api/scores/:id` | Elimina un score | `204` / `404` |
+
+El campo `score` debe ser un número entero positivo. Los campos `playerId` y `gameId` son obligatorios (el score pertenece a un jugador en un juego). El registro histórico usa `timestamp` en lugar de `createdAt` y no expone `updatedAt`.
+
+Ejemplo de creación:
+
+```json
+// POST /api/scores
+{
+  "playerId": 1,
+  "gameId": 1,
+  "score": 200
+}
+```
+
+```json
+// 201 Created
+{
+  "id": 1,
+  "playerId": 1,
+  "gameId": 1,
+  "score": 200,
+  "timestamp": "2026-08-03T10:00:00.000Z"
 }
 ```
 
