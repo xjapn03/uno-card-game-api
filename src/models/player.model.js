@@ -1,5 +1,6 @@
 import { DataTypes } from "sequelize";
 import { sequelize } from "../config/database.js";
+import { User } from "./user.model.js";
 
 export const Player = sequelize.define(
   "Player",
@@ -23,9 +24,17 @@ export const Player = sequelize.define(
       unique: true,
       validate: { isEmail: true },
     },
+    userId: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      unique: true,
+    },
   },
   {
     tableName: "players",
     timestamps: true,
   }
 );
+
+Player.belongsTo(User, { foreignKey: "userId" });
+User.hasOne(Player, { foreignKey: "userId" });

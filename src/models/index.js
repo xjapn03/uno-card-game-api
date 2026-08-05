@@ -5,6 +5,7 @@ import { Card } from "./card.model.js";
 import { Score } from "./score.model.js";
 import { User } from "./user.model.js";
 import { BlacklistedToken } from "./blacklisted-token.model.js";
+import { GamePlayer } from "./game-player.model.js";
 
 // Punto unico de exportacion de modelos.
 // Las asociaciones entre Card/Game y Score/Player/Game
@@ -15,4 +16,4 @@ export const syncModels = async () => {
   console.log("Modelos sincronizados con la base de datos.");
 };
 
-export { Player, Game, Card, Score, User, BlacklistedToken };
+export { Player, Game, Card, Score, User, BlacklistedToken, GamePlayer };
