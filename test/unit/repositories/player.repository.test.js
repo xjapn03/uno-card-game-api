@@ -5,11 +5,12 @@ jest.unstable_mockModule("../../../src/models/index.js", () => ({
     create: jest.fn(),
     findAll: jest.fn(),
     findByPk: jest.fn(),
+    findOne: jest.fn(),
   },
 }));
 
 const { Player } = await import("../../../src/models/index.js");
-const { createPlayer, findAllPlayers, findPlayerById, updatePlayerById, deletePlayerById } =
+const { createPlayer, findAllPlayers, findPlayerById, findPlayerByUserId, updatePlayerById, deletePlayerById } =
   await import("../../../src/repositories/player.repository.js");
 
 describe("player.repository", () => {
@@ -84,6 +85,32 @@ describe("player.repository", () => {
 
       // Act
       const result = await findPlayerById(99);
+
+      // Assert
+      expect(result).toBeNull();
+    });
+  });
+
+  describe("findPlayerByUserId", () => {
+    test("llama a Player.findOne y retorna un objeto plano cuando existe", async () => {
+      // Arrange
+      const mockPlayer = { toJSON: () => ({ id: 1, name: "Alice", userId: 5 }) };
+      Player.findOne.mockResolvedValue(mockPlayer);
+
+      // Act
+      const result = await findPlayerByUserId(5);
+
+      // Assert
+      expect(Player.findOne).toHaveBeenCalledWith({ where: { userId: 5 } });
+      expect(result).toEqual({ id: 1, name: "Alice", userId: 5 });
+    });
+
+    test("retorna null cuando el usuario no tiene player", async () => {
+      // Arrange
+      Player.findOne.mockResolvedValue(null);
+
+      // Act
+      const result = await findPlayerByUserId(99);
 
       // Assert
       expect(result).toBeNull();

@@ -118,7 +118,7 @@ describe("auth.controller (integracion)", () => {
   describe("POST /api/auth/logout", () => {
     test("retorna 200 con message de exito cuando el token es valido", async () => {
       // Arrange
-      verify.mockReturnValue({ userId: 1, username: "example_user", jti: "jti-1", exp: 1800000000 });
+      verify.mockReturnValue({ userId: 1, username: "example_user", email: "example@example.com", jti: "jti-1", exp: 1800000000 });
       isTokenBlacklisted.mockResolvedValue(false);
       logoutUser.mockResolvedValue({ success: true, message: "User logged out successfully" });
 
@@ -148,7 +148,7 @@ describe("auth.controller (integracion)", () => {
   describe("GET /api/auth/profile", () => {
     test("retorna 200 con el perfil del usuario", async () => {
       // Arrange
-      verify.mockReturnValue({ userId: 1, username: "example_user", jti: "jti-1", exp: 1800000000 });
+      verify.mockReturnValue({ userId: 1, username: "example_user", email: "example@example.com", jti: "jti-1", exp: 1800000000 });
       isTokenBlacklisted.mockResolvedValue(false);
       getProfile.mockResolvedValue({
         success: true,
@@ -168,7 +168,7 @@ describe("auth.controller (integracion)", () => {
 
     test("retorna 404 cuando el usuario no existe", async () => {
       // Arrange
-      verify.mockReturnValue({ userId: 99, username: "ghost", jti: "jti-1", exp: 1800000000 });
+      verify.mockReturnValue({ userId: 99, username: "ghost", email: "ghost@example.com", jti: "jti-1", exp: 1800000000 });
       isTokenBlacklisted.mockResolvedValue(false);
       getProfile.mockResolvedValue({ success: false, errors: ["User not found"] });
 
@@ -184,7 +184,7 @@ describe("auth.controller (integracion)", () => {
 
     test("retorna 401 cuando el token esta en la blacklist", async () => {
       // Arrange
-      verify.mockReturnValue({ userId: 1, username: "example_user", jti: "jti-1", exp: 1800000000 });
+      verify.mockReturnValue({ userId: 1, username: "example_user", email: "example@example.com", jti: "jti-1", exp: 1800000000 });
       isTokenBlacklisted.mockResolvedValue(true);
 
       // Act

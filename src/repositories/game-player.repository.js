@@ -1,0 +1,44 @@
+import { GamePlayer } from "../models/index.js";
+
+// Capa de acceso a datos de participacion en juegos (GamePlayer).
+// Representa la relacion many-to-many entre Usuarios y Juegos.
+
+const toPlainObject = (instance) => (instance ? instance.toJSON() : null);
+
+export const addPlayerToGame = async (gameId, userId) => {
+  const participation = await GamePlayer.create({ gameId, userId });
+  return toPlainObject(participation);
+};
+
+export const removePlayerFromGame = async (gameId, userId) => {
+  const rowsDeleted = await GamePlayer.destroy({ where: { gameId, userId } });
+  return rowsDeleted > 0;
+};
+
+export const findPlayersByGame = async (gameId) => {
+  const participations = await GamePlayer.findAll({ where: { gameId } });
+  return participations.map(toPlainObject);
+};
+
+export const findParticipation = async (userId, gameId) => {
+  const participation = await GamePlayer.findOne({ where: { userId, gameId } });
+  return toPlainObject(participation);
+};
+
+export const markPlayerReady = async (gameId, userId) => {
+  const [updatedRows] = await GamePlayer.update(
+    { isReady: true },
+    { where: { gameId, userId } }
+  );
+  return updatedRows > 0;
+};
+
+export const areAllPlayersReady = async (gameId) => {
+  const total = await GamePlayer.count({ where: { gameId } });
+  const ready = await GamePlayer.count({ where: { gameId, isReady: true } });
+  return total > 0 && total === ready;
+};
+
+export const countPlayersInGame = async (gameId) => {
+  return GamePlayer.count({ where: { gameId } });
+};

@@ -122,7 +122,6 @@ Ejemplo de creación:
 
 | Método | Ruta | Descripción | Respuestas |
 |---|---|---|---|
-| `POST` | `/api/games` | Crea un juego | `201` / `400` |
 | `GET` | `/api/games` | Lista todos los juegos | `200` |
 | `GET` | `/api/games/:id` | Obtiene un juego por id | `200` / `404` |
 | `PUT` | `/api/games/:id` | Actualiza un juego | `200` / `400` / `404` |
@@ -130,27 +129,33 @@ Ejemplo de creación:
 
 El campo `status` acepta los valores `waiting`, `active` o `finished`. El campo `maxPlayers` debe ser un entero positivo.
 
+### Endpoints de Game Sessions (requieren token)
+
+| Método | Ruta | Descripción | Respuestas |
+|---|---|---|---|
+| `POST` | `/api/games` | Crea un juego como usuario autenticado (lo une como creador) | `201` / `400` / `401` |
+| `POST` | `/api/games/:id/join` | Une al usuario a un juego en estado `waiting` | `200` / `400` / `401` / `404` / `409` |
+| `POST` | `/api/games/:id/ready` | Marca al usuario como listo | `200` / `401` / `404` |
+| `POST` | `/api/games/:id/start` | Inicia el juego (solo el creador, con >= 2 jugadores y todos listos) | `200` / `401` / `403` / `404` / `409` |
+| `POST` | `/api/games/:id/leave` | Abandona el juego | `200` / `401` / `404` / `409` |
+| `POST` | `/api/games/:id/end` | Finaliza el juego (solo el creador) | `200` / `401` / `403` / `404` / `409` |
+
+Estos endpoints requieren el header `Authorization: Bearer <token>` del login. Al unirse o crear
+un juego, se auto-crea un perfil `Player` vinculado al usuario si no existe.
+
 Ejemplo de creación:
 
 ```json
-// POST /api/games
+// POST /api/games  (Authorization: Bearer <token>)
 {
   "title": "UNO",
-  "status": "active",
   "maxPlayers": 4
 }
 ```
 
 ```json
 // 201 Created
-{
-  "id": 1,
-  "title": "UNO",
-  "status": "active",
-  "maxPlayers": 4,
-  "createdAt": "2026-08-03T10:00:00.000Z",
-  "updatedAt": "2026-08-03T10:00:00.000Z"
-}
+{ "message": "Game created successfully", "game_id": 1 }
 ```
 
 ### Endpoints de Cards
