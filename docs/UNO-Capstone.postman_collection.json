@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "UNO Capstone API",
-    "description": "Coleccion de la API de UNO Capstone. Incluye endpoints de Players, Games, Game Sessions, Cards, Scores y Auth. Datos de prueba: usuarios alice/bob/carlos con password 'password123', juegos 1 (waiting) y 2 (active), cartas y scores del juego 2. Al levantar con npm run dev y DB_SEED=true, la base se trunca, recrea y siembra con estos datos.",
+    "description": "Coleccion de la API de UNO Capstone. Incluye endpoints de Players, Games, Game Sessions, Game State, Cards, Scores y Auth. Datos de prueba: usuarios alice/bob/carlos con password 'password123', juegos 1 (waiting) y 2 (active), cartas y scores del juego 2. Al levantar con npm run dev y DB_SEED=true, la base se trunca, recrea y siembra con estos datos.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -149,6 +149,46 @@
             "method": "POST",
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
             "url": { "raw": "{{baseUrl}}/api/games/1/end", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "end"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Game State",
+      "item": [
+        {
+          "name": "Get Game State",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/games/2/state", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "state"] }
+          }
+        },
+        {
+          "name": "Get Game Players",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/games/2/players", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "players"] }
+          }
+        },
+        {
+          "name": "Get Current Player",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/games/2/current-player", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "current-player"] }
+          }
+        },
+        {
+          "name": "Get Top Card",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/games/2/top-card", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "top-card"] }
+          }
+        },
+        {
+          "name": "Get Game Scores",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/games/2/scores", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "scores"] }
           }
         }
       ]
