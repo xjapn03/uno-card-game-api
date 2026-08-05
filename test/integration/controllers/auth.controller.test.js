@@ -1,9 +1,10 @@
 import { jest } from "@jest/globals";
 import request from "supertest";
 
-jest.unstable_mockModule("jsonwebtoken", () => ({
-  verify: jest.fn(),
-}));
+jest.unstable_mockModule("jsonwebtoken", () => {
+  const verify = jest.fn();
+  return { __esModule: true, default: { verify }, verify };
+});
 
 jest.unstable_mockModule("../../../src/repositories/blacklisted-token.repository.js", () => ({
   isTokenBlacklisted: jest.fn(),

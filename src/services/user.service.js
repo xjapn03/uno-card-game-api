@@ -1,5 +1,7 @@
 import { hash, compare } from "bcryptjs";
-import { sign } from "jsonwebtoken";
+import jwt from "jsonwebtoken";
+
+const { sign } = jwt;
 import { randomUUID } from "node:crypto";
 import {
   createUser,

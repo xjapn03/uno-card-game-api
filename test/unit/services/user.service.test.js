@@ -5,9 +5,10 @@ jest.unstable_mockModule("bcryptjs", () => ({
   compare: jest.fn(),
 }));
 
-jest.unstable_mockModule("jsonwebtoken", () => ({
-  sign: jest.fn(),
-}));
+jest.unstable_mockModule("jsonwebtoken", () => {
+  const sign = jest.fn();
+  return { __esModule: true, default: { sign }, sign };
+});
 
 jest.unstable_mockModule("node:crypto", () => ({
   randomUUID: jest.fn(() => "jti-123"),

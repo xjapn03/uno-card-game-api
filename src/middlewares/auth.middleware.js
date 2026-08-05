@@ -1,6 +1,8 @@
-import { verify } from "jsonwebtoken";
+import jwt from "jsonwebtoken";
 import { isTokenBlacklisted } from "../repositories/blacklisted-token.repository.js";
 import { env } from "../config/env.js";
+
+const { verify } = jwt;
 
 // Middleware de autenticacion: extrae el Bearer token, verifica su firma
 // y comprueba que no haya sido revocado en la blacklist (logout).
