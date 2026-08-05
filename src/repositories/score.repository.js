@@ -37,6 +37,11 @@ export const findAllScores = async () => {
   return scores.map(toPlainObject);
 };
 
+export const findScoresByGame = async (gameId) => {
+  const scores = await Score.findAll({ where: { gameId } });
+  return scores.map(toPlainObject);
+};
+
 export const findScoreById = async (id) => {
   const score = await Score.findByPk(id);
   return toPlainObject(score);

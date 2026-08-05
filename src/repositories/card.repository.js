@@ -31,6 +31,15 @@ export const findAllCards = async () => {
   return cards.map(toPlainObject);
 };
 
+// Carta mas reciente de un juego: representa la carta superior de la pila de descartes.
+export const findLatestCardByGame = async (gameId) => {
+  const card = await Card.findOne({
+    where: { gameId },
+    order: [["id", "DESC"]],
+  });
+  return toPlainObject(card);
+};
+
 export const findCardById = async (id) => {
   const card = await Card.findByPk(id);
   return toPlainObject(card);
