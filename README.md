@@ -47,6 +47,43 @@ Cada capa solo conoce a la capa inmediatamente inferior, lo que facilita testear
 | Games | `/api/games` | Implementado |
 | Cards | `/api/cards` | Implementado |
 | Scores | `/api/scores` | Implementado |
+| Auth | `/api/auth` | Implementado |
+
+### Endpoints de Auth
+
+| Método | Ruta | Descripción | Respuestas |
+|---|---|---|---|
+| `POST` | `/api/auth/register` | Registra un nuevo usuario | `201` / `400` / `409` |
+| `POST` | `/api/auth/login` | Inicia sesión y devuelve un JWT | `200` / `401` |
+| `POST` | `/api/auth/logout` | Revoca el token de acceso (requiere token) | `200` / `401` |
+| `GET` | `/api/auth/profile` | Obtiene el perfil del usuario (requiere token) | `200` / `404` / `401` |
+
+La contraseña se guarda hasheada con **bcryptjs** y la sesión usa **JWT** (`jsonwebtoken`).
+Al cerrar sesión, el token se agrega a una blacklist (`BlacklistedToken`) para invalidarlo.
+Los endpoints `logout` y `profile` requieren el header `Authorization: Bearer <token>`.
+
+Ejemplos:
+
+```json
+// POST /api/auth/register
+{
+  "username": "example_user",
+  "email": "example@example.com",
+  "password": "password123"
+}
+```
+```json
+// 201 Created
+{ "message": "User registered successfully" }
+```
+```json
+// POST /api/auth/login
+{ "username": "example_user", "password": "password123" }
+```
+```json
+// 200 OK
+{ "access_token": "eyJhbGciOiJIUzI1NiIs..." }
+```
 
 ### Endpoints de Players
 
