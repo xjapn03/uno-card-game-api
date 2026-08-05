@@ -21,6 +21,11 @@ export const findPlayerById = async (id) => {
   return toPlainObject(player);
 };
 
+export const findPlayerByUserId = async (userId) => {
+  const player = await Player.findOne({ where: { userId } });
+  return toPlainObject(player);
+};
+
 export const updatePlayerById = async (id, playerData) => {
   const player = await Player.findByPk(id);
   if (!player) return null;
