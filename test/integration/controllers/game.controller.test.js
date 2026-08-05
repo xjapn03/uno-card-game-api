@@ -37,7 +37,7 @@ const { createGameForUser, joinGame, setPlayerReady, startGame, leaveGame, endGa
 const { app } = await import("../../../src/app.js");
 
 const validToken = () => {
-  verify.mockReturnValue({ userId: 1, username: "alice", jti: "jti-1", exp: 1800000000 });
+  verify.mockReturnValue({ userId: 1, username: "alice", email: "alice@example.com", jti: "jti-1", exp: 1800000000 });
   isTokenBlacklisted.mockResolvedValue(false);
   return "Bearer token-valido";
 };
@@ -64,7 +64,7 @@ describe("games.controller (integracion)", () => {
       // Assert
       expect(createGameForUser).toHaveBeenCalledWith(
         { title: "UNO", maxPlayers: 4 },
-        { userId: 1, username: "alice", jti: "jti-1", exp: 1800000000 }
+        { userId: 1, username: "alice", email: "alice@example.com", jti: "jti-1", exp: 1800000000 }
       );
       expect(response.status).toBe(201);
       expect(response.body).toEqual({ message: "Game created successfully", game_id: 10 });
@@ -111,7 +111,7 @@ describe("games.controller (integracion)", () => {
       // Assert
       expect(joinGame).toHaveBeenCalledWith(
         "1",
-        { userId: 1, username: "alice", jti: "jti-1", exp: 1800000000 }
+        { userId: 1, username: "alice", email: "alice@example.com", jti: "jti-1", exp: 1800000000 }
       );
       expect(response.status).toBe(200);
       expect(response.body).toEqual({ message: "User joined the game successfully" });
@@ -153,7 +153,7 @@ describe("games.controller (integracion)", () => {
       // Assert
       expect(setPlayerReady).toHaveBeenCalledWith(
         "1",
-        { userId: 1, username: "alice", jti: "jti-1", exp: 1800000000 }
+        { userId: 1, username: "alice", email: "alice@example.com", jti: "jti-1", exp: 1800000000 }
       );
       expect(response.status).toBe(200);
       expect(response.body).toEqual({ message: "Player ready" });
@@ -186,7 +186,7 @@ describe("games.controller (integracion)", () => {
       // Assert
       expect(startGame).toHaveBeenCalledWith(
         "1",
-        { userId: 1, username: "alice", jti: "jti-1", exp: 1800000000 }
+        { userId: 1, username: "alice", email: "alice@example.com", jti: "jti-1", exp: 1800000000 }
       );
       expect(response.status).toBe(200);
       expect(response.body).toEqual({ message: "Game started successfully" });
@@ -232,7 +232,7 @@ describe("games.controller (integracion)", () => {
       // Assert
       expect(leaveGame).toHaveBeenCalledWith(
         "1",
-        { userId: 1, username: "alice", jti: "jti-1", exp: 1800000000 }
+        { userId: 1, username: "alice", email: "alice@example.com", jti: "jti-1", exp: 1800000000 }
       );
       expect(response.status).toBe(200);
       expect(response.body).toEqual({ message: "User left the game successfully" });
@@ -265,7 +265,7 @@ describe("games.controller (integracion)", () => {
       // Assert
       expect(endGame).toHaveBeenCalledWith(
         "1",
-        { userId: 1, username: "alice", jti: "jti-1", exp: 1800000000 }
+        { userId: 1, username: "alice", email: "alice@example.com", jti: "jti-1", exp: 1800000000 }
       );
       expect(response.status).toBe(200);
       expect(response.body).toEqual({ message: "Game ended successfully" });

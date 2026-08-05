@@ -27,6 +27,7 @@ export const authenticate = async (req, res, next) => {
     req.user = {
       userId: payload.userId,
       username: payload.username,
+      email: payload.email,
       jti: payload.jti,
       exp: payload.exp,
     };

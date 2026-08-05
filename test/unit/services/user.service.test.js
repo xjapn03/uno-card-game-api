@@ -229,7 +229,7 @@ describe("user.service", () => {
     test("retorna access_token cuando las credenciales son validas", async () => {
       // Arrange
       const data = { username: "example_user", password: "password123" };
-      const user = { id: 1, username: "example_user", password: "hashed" };
+      const user = { id: 1, username: "example_user", email: "example@example.com", password: "hashed" };
       findUserByUsername.mockResolvedValue(user);
       compare.mockResolvedValue(true);
       sign.mockReturnValue("token-fake");
@@ -240,7 +240,7 @@ describe("user.service", () => {
       // Assert
       expect(compare).toHaveBeenCalledWith("password123", "hashed");
       expect(sign).toHaveBeenCalledWith(
-        { userId: 1, username: "example_user", jti: "jti-123" },
+        { userId: 1, username: "example_user", email: "example@example.com", jti: "jti-123" },
         expect.any(String),
         expect.objectContaining({ expiresIn: expect.any(String) })
       );

@@ -98,7 +98,12 @@ export const loginUser = async (loginData) => {
   }
 
   const accessToken = sign(
-    { userId: user.id, username: user.username, jti: randomUUID() },
+    {
+      userId: user.id,
+      username: user.username,
+      email: user.email,
+      jti: randomUUID(),
+    },
     env.jwtSecret,
     { expiresIn: env.jwtExpiresIn }
   );
