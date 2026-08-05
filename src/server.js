@@ -2,11 +2,20 @@ import { app } from "./app.js";
 import { env } from "./config/env.js";
 import { connectDatabase } from "./config/database.js";
 import { syncModels } from "./models/index.js";
+import { seedDatabase } from "./config/seed.js";
+
+const shouldSeed = () =>
+  env.nodeEnv === "development" && env.dbSeed === "true";
 
 const startServer = async () => {
   try {
     await connectDatabase();
-    await syncModels();
+
+    if (shouldSeed()) {
+      await seedDatabase();
+    } else {
+      await syncModels();
+    }
 
     app.listen(env.port, () => {
       console.log(`Servidor corriendo en http://localhost:${env.port}`);
