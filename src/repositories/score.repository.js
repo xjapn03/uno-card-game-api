@@ -1,3 +1,4 @@
+import * as R from "ramda";
 import { ForeignKeyConstraintError } from "sequelize";
 import { Score } from "../models/index.js";
 import { ForeignKeyViolationError } from "../errors/index.js";
@@ -34,12 +35,12 @@ export const createScore = async (scoreData) => {
 
 export const findAllScores = async () => {
   const scores = await Score.findAll();
-  return scores.map(toPlainObject);
+  return R.map(toPlainObject, scores);
 };
 
 export const findScoresByGame = async (gameId) => {
   const scores = await Score.findAll({ where: { gameId } });
-  return scores.map(toPlainObject);
+  return R.map(toPlainObject, scores);
 };
 
 export const findScoreById = async (id) => {

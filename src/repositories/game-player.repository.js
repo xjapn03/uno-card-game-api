@@ -1,3 +1,4 @@
+import * as R from "ramda";
 import { GamePlayer } from "../models/index.js";
 
 // Capa de acceso a datos de participacion en juegos (GamePlayer).
@@ -17,7 +18,7 @@ export const removePlayerFromGame = async (gameId, userId) => {
 
 export const findPlayersByGame = async (gameId) => {
   const participations = await GamePlayer.findAll({ where: { gameId } });
-  return participations.map(toPlainObject);
+  return R.map(toPlainObject, participations);
 };
 
 export const findParticipation = async (userId, gameId) => {

@@ -1,3 +1,4 @@
+import * as R from "ramda";
 import { Player } from "../models/index.js";
 
 // Capa de acceso a datos: unico lugar donde se habla directamente con Sequelize.
@@ -13,7 +14,7 @@ export const createPlayer = async (playerData) => {
 
 export const findAllPlayers = async () => {
   const players = await Player.findAll();
-  return players.map(toPlainObject);
+  return R.map(toPlainObject, players);
 };
 
 export const findPlayerById = async (id) => {

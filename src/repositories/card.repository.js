@@ -1,3 +1,4 @@
+import * as R from "ramda";
 import { ForeignKeyConstraintError } from "sequelize";
 import { Card } from "../models/index.js";
 import { ForeignKeyViolationError } from "../errors/index.js";
@@ -28,7 +29,7 @@ export const createCard = async (cardData) => {
 
 export const findAllCards = async () => {
   const cards = await Card.findAll();
-  return cards.map(toPlainObject);
+  return R.map(toPlainObject, cards);
 };
 
 // Carta mas reciente de un juego: representa la carta superior de la pila de descartes.
