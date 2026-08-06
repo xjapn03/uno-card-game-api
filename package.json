@@ -29,6 +29,13 @@
     "testEnvironment": "node",
     "roots": [
       "<rootDir>/test"
+    ],
+    "collectCoverageFrom": [
+      "src/**/*.js"
+    ],
+    "coverageReporters": [
+      "lcov",
+      "text"
     ]
   }
 }
