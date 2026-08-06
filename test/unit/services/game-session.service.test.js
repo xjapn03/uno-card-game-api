@@ -33,8 +33,8 @@ const {
 const { createPlayer, findPlayerByUserId } =
   await import("../../../src/repositories/player.repository.js");
 
+const { validateCreateGameData } = await import("../../../src/validators/game-session.validator.js");
 const {
-  validateCreateGameData,
   createGameForUser,
   joinGame,
   setPlayerReady,

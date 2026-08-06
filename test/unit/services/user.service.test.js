@@ -38,6 +38,8 @@ const { addToBlacklist } = await import("../../../src/repositories/blacklisted-t
 const {
   validateRegisterData,
   validateLoginData,
+} = await import("../../../src/validators/user.validator.js");
+const {
   registerUser,
   loginUser,
   logoutUser,

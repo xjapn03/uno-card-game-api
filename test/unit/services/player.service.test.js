@@ -16,8 +16,8 @@ const {
   deletePlayerById,
 } = await import("../../../src/repositories/player.repository.js");
 
+const { validatePlayerData } = await import("../../../src/validators/player.validator.js");
 const {
-  validatePlayerData,
   registerPlayer,
   listPlayers,
   getPlayer,

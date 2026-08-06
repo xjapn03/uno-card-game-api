@@ -17,8 +17,8 @@ const {
   deleteScoreById,
 } = await import("../../../src/repositories/score.repository.js");
 
+const { validateScoreData } = await import("../../../src/validators/score.validator.js");
 const {
-  validateScoreData,
   registerScore,
   listScores,
   getScore,
