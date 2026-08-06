@@ -5,28 +5,11 @@ import {
   updatePlayerById,
   deletePlayerById,
 } from "../repositories/player.repository.js";
+import { validatePlayerData } from "../validators/player.validator.js";
 
-// Capa de logica de negocio. Aqui viven las reglas y validaciones,
+// Capa de logica de negocio. Aqui viven las reglas y la orquestacion,
 // separadas del acceso a datos (repository) y de HTTP (controller).
-
-// Funcion pura: no depende de nada externo, solo transforma su entrada.
-export const validatePlayerData = (data) => {
-  const errors = [];
-
-  if (!data.name || typeof data.name !== "string" || data.name.trim() === "") {
-    errors.push("El nombre es obligatorio.");
-  }
-
-  if (!data.email || typeof data.email !== "string") {
-    errors.push("El email es obligatorio.");
-  }
-
-  if (data.age !== undefined && (typeof data.age !== "number" || data.age < 0)) {
-    errors.push("La edad debe ser un numero positivo.");
-  }
-
-  return { isValid: errors.length === 0, errors };
-};
+// La validacion pura vive en src/validators/.
 
 export const registerPlayer = async (playerData) => {
   const { isValid, errors } = validatePlayerData(playerData);

@@ -6,34 +6,11 @@ import {
   deleteScoreById,
 } from "../repositories/score.repository.js";
 import { ForeignKeyViolationError } from "../errors/index.js";
+import { validateScoreData } from "../validators/score.validator.js";
 
-// Capa de logica de negocio. Aqui viven las reglas y validaciones,
+// Capa de logica de negocio. Aqui viven las reglas y la orquestacion,
 // separadas del acceso a datos (repository) y de HTTP (controller).
-
-// Funcion pura: no depende de nada externo, solo transforma su entrada.
-export const validateScoreData = (data) => {
-  const errors = [];
-
-  if (
-    data.score === undefined ||
-    data.score === null ||
-    typeof data.score !== "number" ||
-    !Number.isInteger(data.score) ||
-    data.score < 0
-  ) {
-    errors.push("El score debe ser un numero entero positivo.");
-  }
-
-  if (data.playerId === undefined || data.playerId === null) {
-    errors.push("El score debe estar asociado a un jugador (playerId es obligatorio).");
-  }
-
-  if (data.gameId === undefined || data.gameId === null) {
-    errors.push("El score debe estar asociado a un juego (gameId es obligatorio).");
-  }
-
-  return { isValid: errors.length === 0, errors };
-};
+// La validacion pura vive en src/validators/.
 
 // Convierte errores de dominio lanzados por el repository en el contrato
 // de respuesta del service. Los errores desconocidos se re-lanzan.
