@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import morgan from "morgan";
 import apiRoutes from "./routes/index.js";
+import { errorStatus } from "./errors/index.js";
 
 export const app = express();
 
@@ -15,8 +16,11 @@ app.get("/health", (_req, res) => {
 
 app.use("/api", apiRoutes);
 
-// Manejador simple de errores no controlados
+// Manejador centralizado de errores no controlados.
+// Mapea errores de dominio a codigos de estado (ver src/errors/index.js);
+// los errores desconocidos devuelven 500.
 app.use((err, _req, res, _next) => {
   console.error(err);
-  res.status(500).json({ errors: ["Error interno del servidor."] });
+  const status = errorStatus(err);
+  res.status(status).json({ errors: [err.message || "Error interno del servidor."] });
 });
