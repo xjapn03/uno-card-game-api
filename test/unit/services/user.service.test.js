@@ -290,16 +290,16 @@ describe("user.service", () => {
   });
 
   describe("logoutUser", () => {
-    test("agrega el token a la blacklist y retorna message de exito", async () => {
+    test("agrega el jti a la blacklist y retorna message de exito", async () => {
       // Arrange
       const expiresAt = new Date("2026-08-10T10:00:00Z");
       addToBlacklist.mockResolvedValue(true);
 
       // Act
-      const result = await logoutUser("token-abc", expiresAt);
+      const result = await logoutUser("jti-abc", expiresAt);
 
       // Assert
-      expect(addToBlacklist).toHaveBeenCalledWith("token-abc", expiresAt);
+      expect(addToBlacklist).toHaveBeenCalledWith("jti-abc", expiresAt);
       expect(result).toEqual({ success: true, message: "User logged out successfully" });
     });
   });

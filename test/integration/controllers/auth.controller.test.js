@@ -129,7 +129,7 @@ describe("auth.controller (integracion)", () => {
 
       // Assert
       expect(logoutUser).toHaveBeenCalledWith(
-        "token-valido",
+        "jti-1",
         new Date(1800000000 * 1000)
       );
       expect(response.status).toBe(200);

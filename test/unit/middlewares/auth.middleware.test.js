@@ -40,9 +40,8 @@ describe("auth.middleware", () => {
 
     // Assert
     expect(verify).toHaveBeenCalledWith("token-valido", expect.any(String));
-    expect(isTokenBlacklisted).toHaveBeenCalledWith("token-valido");
+    expect(isTokenBlacklisted).toHaveBeenCalledWith("jti-1");
     expect(req.user).toEqual({ userId: 1, username: "alice", email: "alice@example.com", jti: "jti-1" });
-    expect(req.token).toBe("token-valido");
     expect(next).toHaveBeenCalledTimes(1);
     expect(res.status).not.toHaveBeenCalled();
   });
@@ -78,7 +77,7 @@ describe("auth.middleware", () => {
     // Arrange
     const { req, res, next } = createReqRes();
     req.headers.authorization = "Bearer token-revocado";
-    verify.mockReturnValue({ userId: 1, username: "alice", jti: "jti-1" });
+    verify.mockReturnValue({ userId: 1, username: "alice", email: "alice@example.com", jti: "jti-1" });
     isTokenBlacklisted.mockResolvedValue(true);
 
     // Act

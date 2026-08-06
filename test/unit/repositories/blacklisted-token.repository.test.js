@@ -23,11 +23,11 @@ describe("blacklisted-token.repository", () => {
       BlacklistedToken.create.mockResolvedValue({ id: 1 });
 
       // Act
-      const result = await addToBlacklist("token-abc", expiresAt);
+      const result = await addToBlacklist("jti-abc", expiresAt);
 
       // Assert
       expect(BlacklistedToken.create).toHaveBeenCalledWith({
-        token: "token-abc",
+        jti: "jti-abc",
         expiresAt,
       });
       expect(result).toBe(true);
@@ -35,24 +35,24 @@ describe("blacklisted-token.repository", () => {
   });
 
   describe("isTokenBlacklisted", () => {
-    test("retorna true cuando el token existe en la blacklist", async () => {
+    test("retorna true cuando el jti existe en la blacklist", async () => {
       // Arrange
-      BlacklistedToken.findOne.mockResolvedValue({ id: 1, token: "token-abc" });
+      BlacklistedToken.findOne.mockResolvedValue({ id: 1, jti: "jti-abc" });
 
       // Act
-      const result = await isTokenBlacklisted("token-abc");
+      const result = await isTokenBlacklisted("jti-abc");
 
       // Assert
-      expect(BlacklistedToken.findOne).toHaveBeenCalledWith({ where: { token: "token-abc" } });
+      expect(BlacklistedToken.findOne).toHaveBeenCalledWith({ where: { jti: "jti-abc" } });
       expect(result).toBe(true);
     });
 
-    test("retorna false cuando el token no esta en la blacklist", async () => {
+    test("retorna false cuando el jti no esta en la blacklist", async () => {
       // Arrange
       BlacklistedToken.findOne.mockResolvedValue(null);
 
       // Act
-      const result = await isTokenBlacklisted("token-valid");
+      const result = await isTokenBlacklisted("jti-valid");
 
       // Assert
       expect(result).toBe(false);
