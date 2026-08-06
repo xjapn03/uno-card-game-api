@@ -1,14 +1,15 @@
 import { BlacklistedToken } from "../models/index.js";
 
 // Capa de acceso a datos para tokens revocados.
-// La blacklist se usa para invalidar tokens JWT al cerrar sesion.
+// La blacklist guarda el claim jti (JWT ID, un UUID) para invalidar tokens
+// al cerrar sesion, en vez de almacenar el token completo.
 
-export const addToBlacklist = async (token, expiresAt) => {
-  const record = await BlacklistedToken.create({ token, expiresAt });
+export const addToBlacklist = async (jti, expiresAt) => {
+  const record = await BlacklistedToken.create({ jti, expiresAt });
   return Boolean(record);
 };
 
-export const isTokenBlacklisted = async (token) => {
-  const record = await BlacklistedToken.findOne({ where: { token } });
+export const isTokenBlacklisted = async (jti) => {
+  const record = await BlacklistedToken.findOne({ where: { jti } });
   return Boolean(record);
 };

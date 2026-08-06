@@ -111,8 +111,8 @@ export const loginUser = async (loginData) => {
   return { success: true, data: { access_token: accessToken } };
 };
 
-export const logoutUser = async (token, expiresAt) => {
-  await addToBlacklist(token, expiresAt);
+export const logoutUser = async (jti, expiresAt) => {
+  await addToBlacklist(jti, expiresAt);
   return { success: true, message: "User logged out successfully" };
 };
 

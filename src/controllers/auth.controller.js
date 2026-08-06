@@ -32,7 +32,7 @@ export const loginHandler = async (req, res) => {
 
 export const logoutHandler = async (req, res) => {
   const expiresAt = new Date(req.user.exp * 1000);
-  const result = await logoutUser(req.token, expiresAt);
+  const result = await logoutUser(req.user.jti, expiresAt);
 
   return res.status(200).json({ message: result.message });
 };
