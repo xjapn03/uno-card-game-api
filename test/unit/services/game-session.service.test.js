@@ -356,6 +356,23 @@ describe("game-session.service", () => {
       expect(result.statusCode).toBe(409);
       expect(updateGameById).not.toHaveBeenCalled();
     });
+
+    test("retorna 409 cuando el creador aun no se ha marcado listo", async () => {
+      // Arrange: hay 2 jugadores, pero el creador (alice, userId 1) no esta ready.
+      findGameById.mockResolvedValue({ id: 1, status: "waiting", creatorId: 1 });
+      countPlayersInGame.mockResolvedValue(2);
+      areAllPlayersReady.mockResolvedValue(false);
+
+      // Act
+      const result = await startGame(1, creator);
+
+      // Assert
+      expect(countPlayersInGame).toHaveBeenCalledWith(1);
+      expect(areAllPlayersReady).toHaveBeenCalledWith(1);
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(409);
+      expect(updateGameById).not.toHaveBeenCalled();
+    });
   });
 
   describe("leaveGame", () => {
@@ -370,6 +387,24 @@ describe("game-session.service", () => {
 
       // Assert
       expect(removePlayerFromGame).toHaveBeenCalledWith(1, 2);
+      expect(result).toEqual({
+        success: true,
+        data: { message: "User left the game successfully" },
+      });
+    });
+
+    test("permite que el creador abandone un juego activo sin cancelarlo", async () => {
+      // Arrange: el creador (userId 1) abandona un juego en progreso.
+      findGameById.mockResolvedValue({ id: 1, status: "active", creatorId: 1 });
+      findParticipation.mockResolvedValue({ id: 5, gameId: 1, userId: 1 });
+      removePlayerFromGame.mockResolvedValue(true);
+
+      // Act
+      const result = await leaveGame(1, creator);
+
+      // Assert
+      expect(removePlayerFromGame).toHaveBeenCalledWith(1, 1);
+      expect(updateGameById).not.toHaveBeenCalled();
       expect(result).toEqual({
         success: true,
         data: { message: "User left the game successfully" },
