@@ -158,6 +158,28 @@ Ejemplo de creación:
 { "message": "Game created successfully", "game_id": 1 }
 ```
 
+### Endpoints de Game State (lectura, sin auth)
+
+| Método | Ruta | Descripción | Respuestas |
+|---|---|---|---|
+| `GET` | `/api/games/:id/state` | Estado actual del juego (`waiting`/`active`/`finished`) | `200` / `404` |
+| `GET` | `/api/games/:id/players` | Lista de jugadores del juego | `200` / `404` |
+| `GET` | `/api/games/:id/current-player` | Jugador actual (el que se unió primero) | `200` / `404` |
+| `GET` | `/api/games/:id/top-card` | Carta superior de la pila de descartes | `200` / `404` |
+| `GET` | `/api/games/:id/scores` | Puntuaciones de los jugadores agrupadas por username | `200` / `404` |
+
+Ejemplo:
+
+```json
+// GET /api/games/2/state
+{ "game_id": 2, "state": "active" }
+```
+
+```json
+// GET /api/games/2/scores
+{ "game_id": 2, "scores": { "alice": 120 } }
+```
+
 ### Endpoints de Cards
 
 | Método | Ruta | Descripción | Respuestas |

@@ -13,9 +13,66 @@ import {
   leaveGame,
   endGame,
 } from "../services/game-session.service.js";
+import {
+  getGameStatus,
+  getPlayersInGame,
+  getCurrentPlayer,
+  getTopCard,
+  getGameScores,
+} from "../services/game-state.service.js";
 
 // Capa de presentacion: traduce HTTP <-> logica de negocio.
 // No contiene reglas de negocio ni acceso a datos.
+
+export const getGameStatusHandler = async (req, res) => {
+  const result = await getGameStatus(req.params.id);
+
+  if (!result.success) {
+    return res.status(result.statusCode).json({ errors: result.errors });
+  }
+
+  return res.status(200).json(result.data);
+};
+
+export const getGamePlayersHandler = async (req, res) => {
+  const result = await getPlayersInGame(req.params.id);
+
+  if (!result.success) {
+    return res.status(result.statusCode).json({ errors: result.errors });
+  }
+
+  return res.status(200).json(result.data);
+};
+
+export const getCurrentPlayerHandler = async (req, res) => {
+  const result = await getCurrentPlayer(req.params.id);
+
+  if (!result.success) {
+    return res.status(result.statusCode).json({ errors: result.errors });
+  }
+
+  return res.status(200).json(result.data);
+};
+
+export const getTopCardHandler = async (req, res) => {
+  const result = await getTopCard(req.params.id);
+
+  if (!result.success) {
+    return res.status(result.statusCode).json({ errors: result.errors });
+  }
+
+  return res.status(200).json(result.data);
+};
+
+export const getGameScoresHandler = async (req, res) => {
+  const result = await getGameScores(req.params.id);
+
+  if (!result.success) {
+    return res.status(result.statusCode).json({ errors: result.errors });
+  }
+
+  return res.status(200).json(result.data);
+};
 
 export const createGameSessionHandler = async (req, res) => {
   const result = await createGameForUser(req.body, req.user);

@@ -9,7 +9,7 @@ export const BlacklistedToken = sequelize.define(
       autoIncrement: true,
       primaryKey: true,
     },
-    token: {
+    jti: {
       type: DataTypes.STRING,
       allowNull: false,
       unique: true,

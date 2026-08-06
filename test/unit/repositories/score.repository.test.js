@@ -10,7 +10,7 @@ jest.unstable_mockModule("../../../src/models/index.js", () => ({
 }));
 
 const { Score } = await import("../../../src/models/index.js");
-const { createScore, findAllScores, findScoreById, updateScoreById, deleteScoreById } =
+const { createScore, findAllScores, findScoresByGame, findScoreById, updateScoreById, deleteScoreById } =
   await import("../../../src/repositories/score.repository.js");
 
 const createForeignKeyError = (index) => {
@@ -93,6 +93,37 @@ describe("score.repository", () => {
 
       // Act
       const result = await findAllScores();
+
+      // Assert
+      expect(result).toEqual([]);
+    });
+  });
+
+  describe("findScoresByGame", () => {
+    test("llama a Score.findAll filtrando por gameId y retorna objetos planos", async () => {
+      // Arrange
+      Score.findAll.mockResolvedValue([
+        { toJSON: () => ({ id: 1, playerId: 1, gameId: 2, score: 120 }) },
+        { toJSON: () => ({ id: 2, playerId: 2, gameId: 2, score: 80 }) },
+      ]);
+
+      // Act
+      const result = await findScoresByGame(2);
+
+      // Assert
+      expect(Score.findAll).toHaveBeenCalledWith({ where: { gameId: 2 } });
+      expect(result).toEqual([
+        { id: 1, playerId: 1, gameId: 2, score: 120 },
+        { id: 2, playerId: 2, gameId: 2, score: 80 },
+      ]);
+    });
+
+    test("retorna un arreglo vacio cuando el juego no tiene scores", async () => {
+      // Arrange
+      Score.findAll.mockResolvedValue([]);
+
+      // Act
+      const result = await findScoresByGame(99);
 
       // Assert
       expect(result).toEqual([]);

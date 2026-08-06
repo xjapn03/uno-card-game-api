@@ -28,12 +28,22 @@ jest.unstable_mockModule("../../../src/services/game-session.service.js", () => 
   endGame: jest.fn(),
 }));
 
+jest.unstable_mockModule("../../../src/services/game-state.service.js", () => ({
+  getGameStatus: jest.fn(),
+  getPlayersInGame: jest.fn(),
+  getCurrentPlayer: jest.fn(),
+  getTopCard: jest.fn(),
+  getGameScores: jest.fn(),
+}));
+
 const { verify } = await import("jsonwebtoken");
 const { isTokenBlacklisted } = await import("../../../src/repositories/blacklisted-token.repository.js");
 const { registerGame, listGames, getGame, editGame, removeGame } =
   await import("../../../src/services/game.service.js");
 const { createGameForUser, joinGame, setPlayerReady, startGame, leaveGame, endGame } =
   await import("../../../src/services/game-session.service.js");
+const { getGameStatus, getPlayersInGame, getCurrentPlayer, getTopCard, getGameScores } =
+  await import("../../../src/services/game-state.service.js");
 const { app } = await import("../../../src/app.js");
 
 const validToken = () => {
@@ -282,6 +292,136 @@ describe("games.controller (integracion)", () => {
 
       // Assert
       expect(response.status).toBe(403);
+    });
+  });
+
+  describe("GET /api/games/:id/state", () => {
+    test("retorna 200 con el estado del juego", async () => {
+      // Arrange
+      getGameStatus.mockResolvedValue({ success: true, data: { game_id: 2, state: "active" } });
+
+      // Act
+      const response = await request(app).get("/api/games/2/state");
+
+      // Assert
+      expect(getGameStatus).toHaveBeenCalledWith("2");
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ game_id: 2, state: "active" });
+    });
+
+    test("retorna 404 cuando el juego no existe", async () => {
+      // Arrange
+      getGameStatus.mockResolvedValue({ success: false, statusCode: 404, errors: ["Juego no encontrado."] });
+
+      // Act
+      const response = await request(app).get("/api/games/99/state");
+
+      // Assert
+      expect(response.status).toBe(404);
+    });
+  });
+
+  describe("GET /api/games/:id/players", () => {
+    test("retorna 200 con la lista de jugadores", async () => {
+      // Arrange
+      getPlayersInGame.mockResolvedValue({ success: true, data: { game_id: 2, players: ["alice", "bob"] } });
+
+      // Act
+      const response = await request(app).get("/api/games/2/players");
+
+      // Assert
+      expect(getPlayersInGame).toHaveBeenCalledWith("2");
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ game_id: 2, players: ["alice", "bob"] });
+    });
+
+    test("retorna 404 cuando el juego no existe", async () => {
+      // Arrange
+      getPlayersInGame.mockResolvedValue({ success: false, statusCode: 404, errors: ["Juego no encontrado."] });
+
+      // Act
+      const response = await request(app).get("/api/games/99/players");
+
+      // Assert
+      expect(response.status).toBe(404);
+    });
+  });
+
+  describe("GET /api/games/:id/current-player", () => {
+    test("retorna 200 con el jugador actual", async () => {
+      // Arrange
+      getCurrentPlayer.mockResolvedValue({ success: true, data: { game_id: 2, current_player: "alice" } });
+
+      // Act
+      const response = await request(app).get("/api/games/2/current-player");
+
+      // Assert
+      expect(getCurrentPlayer).toHaveBeenCalledWith("2");
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ game_id: 2, current_player: "alice" });
+    });
+
+    test("retorna 404 cuando el juego no existe", async () => {
+      // Arrange
+      getCurrentPlayer.mockResolvedValue({ success: false, statusCode: 404, errors: ["Juego no encontrado."] });
+
+      // Act
+      const response = await request(app).get("/api/games/99/current-player");
+
+      // Assert
+      expect(response.status).toBe(404);
+    });
+  });
+
+  describe("GET /api/games/:id/top-card", () => {
+    test("retorna 200 con la carta superior", async () => {
+      // Arrange
+      getTopCard.mockResolvedValue({ success: true, data: { game_id: 2, top_card: { color: "green", value: "+2" } } });
+
+      // Act
+      const response = await request(app).get("/api/games/2/top-card");
+
+      // Assert
+      expect(getTopCard).toHaveBeenCalledWith("2");
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ game_id: 2, top_card: { color: "green", value: "+2" } });
+    });
+
+    test("retorna 404 cuando el juego no existe", async () => {
+      // Arrange
+      getTopCard.mockResolvedValue({ success: false, statusCode: 404, errors: ["Juego no encontrado."] });
+
+      // Act
+      const response = await request(app).get("/api/games/99/top-card");
+
+      // Assert
+      expect(response.status).toBe(404);
+    });
+  });
+
+  describe("GET /api/games/:id/scores", () => {
+    test("retorna 200 con los scores agrupados", async () => {
+      // Arrange
+      getGameScores.mockResolvedValue({ success: true, data: { game_id: 2, scores: { alice: 120 } } });
+
+      // Act
+      const response = await request(app).get("/api/games/2/scores");
+
+      // Assert
+      expect(getGameScores).toHaveBeenCalledWith("2");
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ game_id: 2, scores: { alice: 120 } });
+    });
+
+    test("retorna 404 cuando el juego no existe", async () => {
+      // Arrange
+      getGameScores.mockResolvedValue({ success: false, statusCode: 404, errors: ["Juego no encontrado."] });
+
+      // Act
+      const response = await request(app).get("/api/games/99/scores");
+
+      // Assert
+      expect(response.status).toBe(404);
     });
   });
 

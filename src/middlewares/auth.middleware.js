@@ -19,7 +19,7 @@ export const authenticate = async (req, res, next) => {
   try {
     const payload = verify(token, env.jwtSecret);
 
-    const blacklisted = await isTokenBlacklisted(token);
+    const blacklisted = await isTokenBlacklisted(payload.jti);
     if (blacklisted) {
       return res.status(401).json({ error: "Token invalido." });
     }
@@ -31,7 +31,6 @@ export const authenticate = async (req, res, next) => {
       jti: payload.jti,
       exp: payload.exp,
     };
-    req.token = token;
     return next();
   } catch (error) {
     return res.status(401).json({ error: "Token invalido o expirado." });

@@ -10,6 +10,11 @@ import {
   startGameHandler,
   leaveGameHandler,
   endGameHandler,
+  getGameStatusHandler,
+  getGamePlayersHandler,
+  getCurrentPlayerHandler,
+  getTopCardHandler,
+  getGameScoresHandler,
 } from "../controllers/game.controller.js";
 import { authenticate } from "../middlewares/auth.middleware.js";
 
@@ -26,5 +31,11 @@ router.post("/:id/ready", authenticate, setPlayerReadyHandler);
 router.post("/:id/start", authenticate, startGameHandler);
 router.post("/:id/leave", authenticate, leaveGameHandler);
 router.post("/:id/end", authenticate, endGameHandler);
+
+router.get("/:id/state", getGameStatusHandler);
+router.get("/:id/players", getGamePlayersHandler);
+router.get("/:id/current-player", getCurrentPlayerHandler);
+router.get("/:id/top-card", getTopCardHandler);
+router.get("/:id/scores", getGameScoresHandler);
 
 export default router;
