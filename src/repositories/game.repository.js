@@ -1,5 +1,5 @@
 import * as R from "ramda";
-import { Game } from "../models/index.js";
+import { Game } from "../models/game.model.js";
 
 // Capa de acceso a datos: unico lugar donde se habla directamente con Sequelize.
 // Cada funcion retorna datos "planos" (toJSON) para no exponer instancias de Sequelize

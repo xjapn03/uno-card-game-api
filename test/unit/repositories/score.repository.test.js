@@ -1,7 +1,7 @@
 import { jest } from "@jest/globals";
 import { ForeignKeyConstraintError } from "sequelize";
 
-jest.unstable_mockModule("../../../src/models/index.js", () => ({
+jest.unstable_mockModule("../../../src/models/score.model.js", () => ({
   Score: {
     create: jest.fn(),
     findAll: jest.fn(),
@@ -9,7 +9,7 @@ jest.unstable_mockModule("../../../src/models/index.js", () => ({
   },
 }));
 
-const { Score } = await import("../../../src/models/index.js");
+const { Score } = await import("../../../src/models/score.model.js");
 const { createScore, findAllScores, findScoresByGame, findScoreById, updateScoreById, deleteScoreById } =
   await import("../../../src/repositories/score.repository.js");
 

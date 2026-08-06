@@ -1,13 +1,13 @@
 import { jest } from "@jest/globals";
 
-jest.unstable_mockModule("../../../src/models/index.js", () => ({
+jest.unstable_mockModule("../../../src/models/blacklisted-token.model.js", () => ({
   BlacklistedToken: {
     create: jest.fn(),
     findOne: jest.fn(),
   },
 }));
 
-const { BlacklistedToken } = await import("../../../src/models/index.js");
+const { BlacklistedToken } = await import("../../../src/models/blacklisted-token.model.js");
 const { addToBlacklist, isTokenBlacklisted } =
   await import("../../../src/repositories/blacklisted-token.repository.js");
 

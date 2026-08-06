@@ -1,5 +1,5 @@
 import * as R from "ramda";
-import { GamePlayer } from "../models/index.js";
+import { GamePlayer } from "../models/game-player.model.js";
 
 // Capa de acceso a datos de participacion en juegos (GamePlayer).
 // Representa la relacion many-to-many entre Usuarios y Juegos.

@@ -1,6 +1,6 @@
 import * as R from "ramda";
 import { ForeignKeyConstraintError } from "sequelize";
-import { Card } from "../models/index.js";
+import { Card } from "../models/card.model.js";
 import { ForeignKeyViolationError } from "../errors/index.js";
 
 // Capa de acceso a datos: unico lugar donde se habla directamente con Sequelize.

@@ -1,5 +1,5 @@
 import * as R from "ramda";
-import { Player } from "../models/index.js";
+import { Player } from "../models/player.model.js";
 
 // Capa de acceso a datos: unico lugar donde se habla directamente con Sequelize.
 // Cada funcion retorna datos "planos" (toJSON) para no exponer instancias de Sequelize

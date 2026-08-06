@@ -1,6 +1,6 @@
 import { jest } from "@jest/globals";
 
-jest.unstable_mockModule("../../../src/models/index.js", () => ({
+jest.unstable_mockModule("../../../src/models/user.model.js", () => ({
   User: {
     create: jest.fn(),
     findByPk: jest.fn(),
@@ -8,7 +8,7 @@ jest.unstable_mockModule("../../../src/models/index.js", () => ({
   },
 }));
 
-const { User } = await import("../../../src/models/index.js");
+const { User } = await import("../../../src/models/user.model.js");
 const { createUser, findUserById, findUserByUsername, findUserByEmail } =
   await import("../../../src/repositories/user.repository.js");
 
