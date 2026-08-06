@@ -80,7 +80,7 @@ CREATE TABLE "game_players" (
 
 CREATE TABLE "blacklisted_tokens" (
   "id"        SERIAL PRIMARY KEY,
-  "token"     VARCHAR(255) NOT NULL UNIQUE,
+  "jti"       VARCHAR(255) NOT NULL UNIQUE,
   "expiresAt" TIMESTAMPTZ NOT NULL,
   "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
