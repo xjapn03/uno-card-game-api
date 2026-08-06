@@ -132,3 +132,13 @@ INSERT INTO "cards" ("id", "color", "value", "gameId", "createdAt", "updatedAt")
 -- Scores del juego 2 --------------------------------------------------------------
 INSERT INTO "scores" ("id", "playerId", "gameId", "score", "timestamp") VALUES
   (1, 1, 2, 120, NOW());
+
+-- Sincronizar las secuencias con los IDs insertados -------------------------------
+-- Los INSERT con IDs explicitos no avanzan las secuencias; sin esto, el proximo
+-- INSERT con DEFAULT (nextval) intentaria reutilizar el id 1 y fallaria por pkey.
+SELECT setval('users_id_seq',         COALESCE((SELECT MAX("id") FROM "users"), 1));
+SELECT setval('players_id_seq',       COALESCE((SELECT MAX("id") FROM "players"), 1));
+SELECT setval('games_id_seq',         COALESCE((SELECT MAX("id") FROM "games"), 1));
+SELECT setval('game_players_id_seq',  COALESCE((SELECT MAX("id") FROM "game_players"), 1));
+SELECT setval('cards_id_seq',         COALESCE((SELECT MAX("id") FROM "cards"), 1));
+SELECT setval('scores_id_seq',        COALESCE((SELECT MAX("id") FROM "scores"), 1));
