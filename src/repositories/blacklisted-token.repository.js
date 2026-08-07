@@ -1,4 +1,4 @@
-import { BlacklistedToken } from "../models/index.js";
+import { BlacklistedToken } from "../models/blacklisted-token.model.js";
 
 // Capa de acceso a datos para tokens revocados.
 // La blacklist guarda el claim jti (JWT ID, un UUID) para invalidar tokens

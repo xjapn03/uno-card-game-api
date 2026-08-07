@@ -11,49 +11,13 @@ import {
 } from "../repositories/user.repository.js";
 import { addToBlacklist } from "../repositories/blacklisted-token.repository.js";
 import { env } from "../config/env.js";
+import {
+  validateRegisterData,
+  validateLoginData,
+} from "../validators/user.validator.js";
 
 // Capa de logica de negocio de autenticacion.
-// Los validadores son funciones puras; las operaciones orquestan repositorios.
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-// Funcion pura: valida los datos de registro sin tocar nada externo.
-export const validateRegisterData = (data) => {
-  const errors = [];
-
-  if (!data.username || typeof data.username !== "string" || data.username.trim() === "") {
-    errors.push("El nombre de usuario es obligatorio.");
-  } else if (data.username.trim().length < 3) {
-    errors.push("El nombre de usuario debe tener al menos 3 caracteres.");
-  }
-
-  if (!data.email || typeof data.email !== "string" || !EMAIL_REGEX.test(data.email)) {
-    errors.push("El email debe ser un correo valido.");
-  }
-
-  if (!data.password || typeof data.password !== "string") {
-    errors.push("La contrasena es obligatoria.");
-  } else if (data.password.length < 8) {
-    errors.push("La contrasena debe tener al menos 8 caracteres.");
-  }
-
-  return { isValid: errors.length === 0, errors };
-};
-
-// Funcion pura: valida los datos de login.
-export const validateLoginData = (data) => {
-  const errors = [];
-
-  if (!data.username || typeof data.username !== "string" || data.username.trim() === "") {
-    errors.push("El nombre de usuario es obligatorio.");
-  }
-
-  if (!data.password || typeof data.password !== "string") {
-    errors.push("La contrasena es obligatoria.");
-  }
-
-  return { isValid: errors.length === 0, errors };
-};
+// Los validadores puros viven en src/validators/; aqui solo se orquesta.
 
 export const registerUser = async (userData) => {
   const { isValid, errors } = validateRegisterData(userData);

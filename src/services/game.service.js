@@ -5,40 +5,11 @@ import {
   updateGameById,
   deleteGameById,
 } from "../repositories/game.repository.js";
+import { validateGameData } from "../validators/game.validator.js";
 
-// Capa de logica de negocio. Aqui viven las reglas y validaciones,
+// Capa de logica de negocio. Aqui viven las reglas y la orquestacion,
 // separadas del acceso a datos (repository) y de HTTP (controller).
-
-const VALID_STATUSES = ["waiting", "active", "finished"];
-
-// Funcion pura: no depende de nada externo, solo transforma su entrada.
-export const validateGameData = (data) => {
-  const errors = [];
-
-  if (!data.title || typeof data.title !== "string" || data.title.trim() === "") {
-    errors.push("El titulo es obligatorio.");
-  }
-
-  if (
-    data.status !== undefined &&
-    data.status !== null &&
-    !VALID_STATUSES.includes(data.status)
-  ) {
-    errors.push("El estado debe ser waiting, active o finished.");
-  }
-
-  if (
-    data.maxPlayers !== undefined &&
-    data.maxPlayers !== null &&
-    (typeof data.maxPlayers !== "number" ||
-      !Number.isInteger(data.maxPlayers) ||
-      data.maxPlayers <= 0)
-  ) {
-    errors.push("El numero maximo de jugadores debe ser un entero positivo.");
-  }
-
-  return { isValid: errors.length === 0, errors };
-};
+// La validacion pura vive en src/validators/.
 
 export const registerGame = async (gameData) => {
   const { isValid, errors } = validateGameData(gameData);

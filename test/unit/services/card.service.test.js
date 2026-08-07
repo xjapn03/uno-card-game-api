@@ -17,8 +17,8 @@ const {
   deleteCardById,
 } = await import("../../../src/repositories/card.repository.js");
 
+const { validateCardData } = await import("../../../src/validators/card.validator.js");
 const {
-  validateCardData,
   registerCard,
   listCards,
   getCard,

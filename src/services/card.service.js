@@ -6,30 +6,11 @@ import {
   deleteCardById,
 } from "../repositories/card.repository.js";
 import { ForeignKeyViolationError } from "../errors/index.js";
+import { validateCardData } from "../validators/card.validator.js";
 
-// Capa de logica de negocio. Aqui viven las reglas y validaciones,
+// Capa de logica de negocio. Aqui viven las reglas y la orquestacion,
 // separadas del acceso a datos (repository) y de HTTP (controller).
-
-const VALID_COLORS = ["red", "yellow", "green", "blue", "wild"];
-
-// Funcion pura: no depende de nada externo, solo transforma su entrada.
-export const validateCardData = (data) => {
-  const errors = [];
-
-  if (!data.color || typeof data.color !== "string" || !VALID_COLORS.includes(data.color)) {
-    errors.push("El color debe ser red, yellow, green, blue o wild.");
-  }
-
-  if (!data.value || typeof data.value !== "string" || data.value.trim() === "") {
-    errors.push("El valor de la carta es obligatorio.");
-  }
-
-  if (data.gameId === undefined || data.gameId === null) {
-    errors.push("La carta debe pertenecer a un juego (gameId es obligatorio).");
-  }
-
-  return { isValid: errors.length === 0, errors };
-};
+// La validacion pura vive en src/validators/.
 
 // Convierte errores de dominio lanzados por el repository en el contrato
 // de respuesta del service. Los errores desconocidos se re-lanzan.
