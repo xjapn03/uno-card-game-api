@@ -1,5 +1,6 @@
 import { DataTypes } from "sequelize";
 import { sequelize } from "../config/database.js";
+import { User } from "./user.model.js";
 
 export const Game = sequelize.define(
   "Game",
@@ -23,9 +24,16 @@ export const Game = sequelize.define(
       allowNull: false,
       defaultValue: 4,
     },
+    creatorId: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
   },
   {
     tableName: "games",
     timestamps: true,
   }
 );
+
+Game.belongsTo(User, { foreignKey: "creatorId" });
+User.hasMany(Game, { foreignKey: "creatorId" });

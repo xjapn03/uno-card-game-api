@@ -1,5 +1,6 @@
+import * as R from "ramda";
 import { ForeignKeyConstraintError } from "sequelize";
-import { Card } from "../models/index.js";
+import { Card } from "../models/card.model.js";
 import { ForeignKeyViolationError } from "../errors/index.js";
 
 // Capa de acceso a datos: unico lugar donde se habla directamente con Sequelize.
@@ -28,7 +29,16 @@ export const createCard = async (cardData) => {
 
 export const findAllCards = async () => {
   const cards = await Card.findAll();
-  return cards.map(toPlainObject);
+  return R.map(toPlainObject, cards);
+};
+
+// Carta mas reciente de un juego: representa la carta superior de la pila de descartes.
+export const findLatestCardByGame = async (gameId) => {
+  const card = await Card.findOne({
+    where: { gameId },
+    order: [["id", "DESC"]],
+  });
+  return toPlainObject(card);
 };
 
 export const findCardById = async (id) => {

@@ -1,18 +1,41 @@
 import { Router } from "express";
 import {
-  createGameHandler,
   getAllGamesHandler,
   getGameByIdHandler,
   updateGameHandler,
   deleteGameHandler,
+  createGameSessionHandler,
+  joinGameHandler,
+  setPlayerReadyHandler,
+  startGameHandler,
+  leaveGameHandler,
+  endGameHandler,
+  getGameStatusHandler,
+  getGamePlayersHandler,
+  getCurrentPlayerHandler,
+  getTopCardHandler,
+  getGameScoresHandler,
 } from "../controllers/game.controller.js";
+import { authenticate } from "../middlewares/auth.middleware.js";
 
 const router = Router();
 
-router.post("/", createGameHandler);
 router.get("/", getAllGamesHandler);
 router.get("/:id", getGameByIdHandler);
 router.put("/:id", updateGameHandler);
 router.delete("/:id", deleteGameHandler);
+
+router.post("/", authenticate, createGameSessionHandler);
+router.post("/:id/join", authenticate, joinGameHandler);
+router.post("/:id/ready", authenticate, setPlayerReadyHandler);
+router.post("/:id/start", authenticate, startGameHandler);
+router.post("/:id/leave", authenticate, leaveGameHandler);
+router.post("/:id/end", authenticate, endGameHandler);
+
+router.get("/:id/state", getGameStatusHandler);
+router.get("/:id/players", getGamePlayersHandler);
+router.get("/:id/current-player", getCurrentPlayerHandler);
+router.get("/:id/top-card", getTopCardHandler);
+router.get("/:id/scores", getGameScoresHandler);
 
 export default router;

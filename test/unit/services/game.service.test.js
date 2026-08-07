@@ -16,8 +16,8 @@ const {
   deleteGameById,
 } = await import("../../../src/repositories/game.repository.js");
 
+const { validateGameData } = await import("../../../src/validators/game.validator.js");
 const {
-  validateGameData,
   registerGame,
   listGames,
   getGame,

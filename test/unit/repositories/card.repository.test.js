@@ -1,16 +1,17 @@
 import { jest } from "@jest/globals";
 import { ForeignKeyConstraintError } from "sequelize";
 
-jest.unstable_mockModule("../../../src/models/index.js", () => ({
+jest.unstable_mockModule("../../../src/models/card.model.js", () => ({
   Card: {
     create: jest.fn(),
     findAll: jest.fn(),
     findByPk: jest.fn(),
+    findOne: jest.fn(),
   },
 }));
 
-const { Card } = await import("../../../src/models/index.js");
-const { createCard, findAllCards, findCardById, updateCardById, deleteCardById } =
+const { Card } = await import("../../../src/models/card.model.js");
+const { createCard, findAllCards, findCardById, findLatestCardByGame, updateCardById, deleteCardById } =
   await import("../../../src/repositories/card.repository.js");
 
 const createForeignKeyError = () => {
@@ -80,6 +81,34 @@ describe("card.repository", () => {
 
       // Assert
       expect(result).toEqual([]);
+    });
+  });
+
+  describe("findLatestCardByGame", () => {
+    test("llama a Card.findOne ordenado por id DESC y retorna un objeto plano", async () => {
+      // Arrange
+      Card.findOne.mockResolvedValue({ toJSON: () => ({ id: 8, color: "green", value: "+2", gameId: 2 }) });
+
+      // Act
+      const result = await findLatestCardByGame(2);
+
+      // Assert
+      expect(Card.findOne).toHaveBeenCalledWith({
+        where: { gameId: 2 },
+        order: [["id", "DESC"]],
+      });
+      expect(result).toEqual({ id: 8, color: "green", value: "+2", gameId: 2 });
+    });
+
+    test("retorna null cuando el juego no tiene cartas", async () => {
+      // Arrange
+      Card.findOne.mockResolvedValue(null);
+
+      // Act
+      const result = await findLatestCardByGame(99);
+
+      // Assert
+      expect(result).toBeNull();
     });
   });
 

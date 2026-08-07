@@ -3,14 +3,33 @@ import { Player } from "./player.model.js";
 import { Game } from "./game.model.js";
 import { Card } from "./card.model.js";
 import { Score } from "./score.model.js";
+import { User } from "./user.model.js";
+import { BlacklistedToken } from "./blacklisted-token.model.js";
+import { GamePlayer } from "./game-player.model.js";
 
 // Punto unico de exportacion de modelos.
 // Las asociaciones entre Card/Game y Score/Player/Game
 // se definen dentro de cada archivo de modelo.
 
-export const syncModels = async () => {
-  await sequelize.sync({ alter: true });
+// Orden de sincronizacion por defecto: respeta las dependencias de FK
+// (users primero, luego players/games, y despues los que referencian a ambos).
+const DEFAULT_MODELS = [
+  User,
+  BlacklistedToken,
+  Player,
+  Game,
+  GamePlayer,
+  Card,
+  Score,
+];
+
+// Sincroniza los modelos con la base de datos (alter). Si se pasa una lista
+// especifica, solo se sincronizan esos modelos (ISP); si no, todos.
+export const syncModels = async (models = DEFAULT_MODELS) => {
+  for (const model of models) {
+    await model.sync({ alter: true });
+  }
   console.log("Modelos sincronizados con la base de datos.");
 };
 
-export { Player, Game, Card, Score };
+export { Player, Game, Card, Score, User, BlacklistedToken, GamePlayer };

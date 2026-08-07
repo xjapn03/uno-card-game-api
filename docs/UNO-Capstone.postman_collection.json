@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "UNO Capstone API",
-    "description": "Coleccion de la API de UNO Capstone. Incluye endpoints de Players, Games, Cards y Scores.",
+    "description": "Coleccion de la API de UNO Capstone. Incluye endpoints de Players, Games, Game Sessions, Game State, Cards, Scores y Auth. Datos de prueba: usuarios alice/bob/carlos con password 'password123', juegos 1 (waiting) y 2 (active), cartas y scores del juego 2. Al levantar con npm run dev y DB_SEED=true, la base se trunca, recrea y siembra con estos datos.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -62,10 +62,13 @@
           "name": "Create Game",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"UNO\",\n  \"status\": \"active\",\n  \"maxPlayers\": 4\n}"
+              "raw": "{\n  \"title\": \"UNO\",\n  \"maxPlayers\": 4\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/games", "host": ["{{baseUrl}}"], "path": ["api", "games"] }
           }
@@ -106,6 +109,91 @@
       ]
     },
     {
+      "name": "Game Sessions",
+      "item": [
+        {
+          "name": "Join Game",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/games/1/join", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "join"] }
+          }
+        },
+        {
+          "name": "Player Ready",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/games/1/ready", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "ready"] }
+          }
+        },
+        {
+          "name": "Start Game",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/games/1/start", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "start"] }
+          }
+        },
+        {
+          "name": "Leave Game",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/games/1/leave", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "leave"] }
+          }
+        },
+        {
+          "name": "End Game",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/games/1/end", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "end"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Game State",
+      "item": [
+        {
+          "name": "Get Game State",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/games/2/state", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "state"] }
+          }
+        },
+        {
+          "name": "Get Game Players",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/games/2/players", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "players"] }
+          }
+        },
+        {
+          "name": "Get Current Player",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/games/2/current-player", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "current-player"] }
+          }
+        },
+        {
+          "name": "Get Top Card",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/games/2/top-card", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "top-card"] }
+          }
+        },
+        {
+          "name": "Get Game Scores",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/games/2/scores", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "scores"] }
+          }
+        }
+      ]
+    },
+    {
       "name": "Cards",
       "item": [
         {
@@ -115,7 +203,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"color\": \"blue\",\n  \"value\": \"3\",\n  \"gameId\": 1\n}"
+              "raw": "{\n  \"color\": \"blue\",\n  \"value\": \"3\",\n  \"gameId\": 2\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/cards", "host": ["{{baseUrl}}"], "path": ["api", "cards"] }
           }
@@ -141,7 +229,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"color\": \"green\",\n  \"value\": \"3\",\n  \"gameId\": 1\n}"
+              "raw": "{\n  \"color\": \"green\",\n  \"value\": \"3\",\n  \"gameId\": 2\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/cards/1", "host": ["{{baseUrl}}"], "path": ["api", "cards", "1"] }
           }
@@ -165,7 +253,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"playerId\": 1,\n  \"gameId\": 1,\n  \"score\": 200\n}"
+              "raw": "{\n  \"playerId\": 1,\n  \"gameId\": 2,\n  \"score\": 200\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/scores", "host": ["{{baseUrl}}"], "path": ["api", "scores"] }
           }
@@ -191,7 +279,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"playerId\": 1,\n  \"gameId\": 1,\n  \"score\": 250\n}"
+              "raw": "{\n  \"playerId\": 1,\n  \"gameId\": 2,\n  \"score\": 250\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/scores/1", "host": ["{{baseUrl}}"], "path": ["api", "scores", "1"] }
           }
@@ -204,7 +292,55 @@
           }
         }
       ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register User",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"example_user\",\n  \"email\": \"example@example.com\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/register", "host": ["{{baseUrl}}"], "path": ["api", "auth", "register"] }
+          }
+        },
+        {
+          "name": "Login User",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"example_user\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+          }
+        },
+        {
+          "name": "Logout User",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/auth/logout", "host": ["{{baseUrl}}"], "path": ["api", "auth", "logout"] }
+          }
+        },
+        {
+          "name": "Get Profile",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/auth/profile", "host": ["{{baseUrl}}"], "path": ["api", "auth", "profile"] }
+          }
+        }
+      ]
     }
   ],
-  "variable": [{ "key": "baseUrl", "value": "http://localhost:3000" }]
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "accessToken", "value": "" }
+  ]
 }

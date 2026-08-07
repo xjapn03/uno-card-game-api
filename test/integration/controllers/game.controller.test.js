@@ -1,6 +1,16 @@
 import { jest } from "@jest/globals";
 import request from "supertest";
 
+jest.unstable_mockModule("jsonwebtoken", () => {
+  const verify = jest.fn();
+  return { __esModule: true, default: { verify }, verify };
+});
+
+jest.unstable_mockModule("../../../src/repositories/blacklisted-token.repository.js", () => ({
+  isTokenBlacklisted: jest.fn(),
+  addToBlacklist: jest.fn(),
+}));
+
 jest.unstable_mockModule("../../../src/services/game.service.js", () => ({
   registerGame: jest.fn(),
   listGames: jest.fn(),
@@ -9,9 +19,38 @@ jest.unstable_mockModule("../../../src/services/game.service.js", () => ({
   removeGame: jest.fn(),
 }));
 
+jest.unstable_mockModule("../../../src/services/game-session.service.js", () => ({
+  createGameForUser: jest.fn(),
+  joinGame: jest.fn(),
+  setPlayerReady: jest.fn(),
+  startGame: jest.fn(),
+  leaveGame: jest.fn(),
+  endGame: jest.fn(),
+}));
+
+jest.unstable_mockModule("../../../src/services/game-state.service.js", () => ({
+  getGameStatus: jest.fn(),
+  getPlayersInGame: jest.fn(),
+  getCurrentPlayer: jest.fn(),
+  getTopCard: jest.fn(),
+  getGameScores: jest.fn(),
+}));
+
+const { verify } = await import("jsonwebtoken");
+const { isTokenBlacklisted } = await import("../../../src/repositories/blacklisted-token.repository.js");
 const { registerGame, listGames, getGame, editGame, removeGame } =
   await import("../../../src/services/game.service.js");
+const { createGameForUser, joinGame, setPlayerReady, startGame, leaveGame, endGame } =
+  await import("../../../src/services/game-session.service.js");
+const { getGameStatus, getPlayersInGame, getCurrentPlayer, getTopCard, getGameScores } =
+  await import("../../../src/services/game-state.service.js");
 const { app } = await import("../../../src/app.js");
+
+const validToken = () => {
+  verify.mockReturnValue({ userId: 1, username: "alice", email: "alice@example.com", jti: "jti-1", exp: 1800000000 });
+  isTokenBlacklisted.mockResolvedValue(false);
+  return "Bearer token-valido";
+};
 
 describe("games.controller (integracion)", () => {
   beforeEach(() => {
@@ -19,36 +58,370 @@ describe("games.controller (integracion)", () => {
   });
 
   describe("POST /api/games", () => {
-    test("retorna 201 y el juego creado cuando los datos son validos", async () => {
+    test("retorna 201 con message y game_id cuando el usuario autenticado crea el juego", async () => {
       // Arrange
-      registerGame.mockResolvedValue({
+      createGameForUser.mockResolvedValue({
         success: true,
-        data: { id: 1, title: "UNO", status: "active", maxPlayers: 4 },
+        data: { message: "Game created successfully", game_id: 10 },
       });
 
       // Act
       const response = await request(app)
         .post("/api/games")
-        .send({ title: "UNO", status: "active", maxPlayers: 4 });
+        .set("Authorization", validToken())
+        .send({ title: "UNO", maxPlayers: 4 });
 
       // Assert
+      expect(createGameForUser).toHaveBeenCalledWith(
+        { title: "UNO", maxPlayers: 4 },
+        { userId: 1, username: "alice", email: "alice@example.com", jti: "jti-1", exp: 1800000000 }
+      );
       expect(response.status).toBe(201);
-      expect(response.body).toEqual({ id: 1, title: "UNO", status: "active", maxPlayers: 4 });
+      expect(response.body).toEqual({ message: "Game created successfully", game_id: 10 });
     });
 
-    test("retorna 400 cuando los datos son invalidos", async () => {
+    test("retorna 400 cuando la validacion falla", async () => {
       // Arrange
-      registerGame.mockResolvedValue({
+      createGameForUser.mockResolvedValue({
         success: false,
+        statusCode: 400,
         errors: ["El titulo es obligatorio."],
       });
 
       // Act
-      const response = await request(app).post("/api/games").send({});
+      const response = await request(app)
+        .post("/api/games")
+        .set("Authorization", validToken())
+        .send({ title: "", maxPlayers: 1 });
 
       // Assert
       expect(response.status).toBe(400);
       expect(response.body.errors).toContain("El titulo es obligatorio.");
+    });
+
+    test("retorna 401 cuando no se envia token", async () => {
+      // Act
+      const response = await request(app).post("/api/games").send({ title: "UNO" });
+
+      // Assert
+      expect(response.status).toBe(401);
+    });
+  });
+
+  describe("POST /api/games/:id/join", () => {
+    test("retorna 200 cuando el usuario se une al juego", async () => {
+      // Arrange
+      joinGame.mockResolvedValue({ success: true, data: { message: "User joined the game successfully" } });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/join")
+        .set("Authorization", validToken());
+
+      // Assert
+      expect(joinGame).toHaveBeenCalledWith(
+        "1",
+        { userId: 1, username: "alice", email: "alice@example.com", jti: "jti-1", exp: 1800000000 }
+      );
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ message: "User joined the game successfully" });
+    });
+
+    test("retorna 409 cuando el juego esta lleno", async () => {
+      // Arrange
+      joinGame.mockResolvedValue({ success: false, statusCode: 409, errors: ["El juego esta lleno."] });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/join")
+        .set("Authorization", validToken());
+
+      // Assert
+      expect(response.status).toBe(409);
+      expect(response.body.errors).toContain("El juego esta lleno.");
+    });
+
+    test("retorna 401 cuando no se envia token", async () => {
+      // Act
+      const response = await request(app).post("/api/games/1/join");
+
+      // Assert
+      expect(response.status).toBe(401);
+    });
+  });
+
+  describe("POST /api/games/:id/ready", () => {
+    test("retorna 200 cuando el jugador se marca listo", async () => {
+      // Arrange
+      setPlayerReady.mockResolvedValue({ success: true, data: { message: "Player ready" } });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/ready")
+        .set("Authorization", validToken());
+
+      // Assert
+      expect(setPlayerReady).toHaveBeenCalledWith(
+        "1",
+        { userId: 1, username: "alice", email: "alice@example.com", jti: "jti-1", exp: 1800000000 }
+      );
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ message: "Player ready" });
+    });
+
+    test("retorna 404 cuando el usuario no esta en el juego", async () => {
+      // Arrange
+      setPlayerReady.mockResolvedValue({ success: false, statusCode: 404, errors: ["El usuario no esta en el juego."] });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/ready")
+        .set("Authorization", validToken());
+
+      // Assert
+      expect(response.status).toBe(404);
+    });
+  });
+
+  describe("POST /api/games/:id/start", () => {
+    test("retorna 200 cuando el creador inicia el juego", async () => {
+      // Arrange
+      startGame.mockResolvedValue({ success: true, data: { message: "Game started successfully" } });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/start")
+        .set("Authorization", validToken());
+
+      // Assert
+      expect(startGame).toHaveBeenCalledWith(
+        "1",
+        { userId: 1, username: "alice", email: "alice@example.com", jti: "jti-1", exp: 1800000000 }
+      );
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ message: "Game started successfully" });
+    });
+
+    test("retorna 403 cuando el caller no es el creador", async () => {
+      // Arrange
+      startGame.mockResolvedValue({ success: false, statusCode: 403, errors: ["Solo el creador puede iniciar el juego."] });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/start")
+        .set("Authorization", validToken());
+
+      // Assert
+      expect(response.status).toBe(403);
+    });
+
+    test("retorna 409 cuando no todos estan listos", async () => {
+      // Arrange
+      startGame.mockResolvedValue({ success: false, statusCode: 409, errors: ["No todos los jugadores estan listos."] });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/start")
+        .set("Authorization", validToken());
+
+      // Assert
+      expect(response.status).toBe(409);
+    });
+  });
+
+  describe("POST /api/games/:id/leave", () => {
+    test("retorna 200 cuando el usuario abandona el juego", async () => {
+      // Arrange
+      leaveGame.mockResolvedValue({ success: true, data: { message: "User left the game successfully" } });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/leave")
+        .set("Authorization", validToken());
+
+      // Assert
+      expect(leaveGame).toHaveBeenCalledWith(
+        "1",
+        { userId: 1, username: "alice", email: "alice@example.com", jti: "jti-1", exp: 1800000000 }
+      );
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ message: "User left the game successfully" });
+    });
+
+    test("retorna 404 cuando el usuario no esta en el juego", async () => {
+      // Arrange
+      leaveGame.mockResolvedValue({ success: false, statusCode: 404, errors: ["El usuario no esta en el juego."] });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/leave")
+        .set("Authorization", validToken());
+
+      // Assert
+      expect(response.status).toBe(404);
+    });
+  });
+
+  describe("POST /api/games/:id/end", () => {
+    test("retorna 200 cuando el creador finaliza el juego", async () => {
+      // Arrange
+      endGame.mockResolvedValue({ success: true, data: { message: "Game ended successfully" } });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/end")
+        .set("Authorization", validToken());
+
+      // Assert
+      expect(endGame).toHaveBeenCalledWith(
+        "1",
+        { userId: 1, username: "alice", email: "alice@example.com", jti: "jti-1", exp: 1800000000 }
+      );
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ message: "Game ended successfully" });
+    });
+
+    test("retorna 403 cuando el caller no es el creador", async () => {
+      // Arrange
+      endGame.mockResolvedValue({ success: false, statusCode: 403, errors: ["Solo el creador puede finalizar el juego."] });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/end")
+        .set("Authorization", validToken());
+
+      // Assert
+      expect(response.status).toBe(403);
+    });
+  });
+
+  describe("GET /api/games/:id/state", () => {
+    test("retorna 200 con el estado del juego", async () => {
+      // Arrange
+      getGameStatus.mockResolvedValue({ success: true, data: { game_id: 2, state: "active" } });
+
+      // Act
+      const response = await request(app).get("/api/games/2/state");
+
+      // Assert
+      expect(getGameStatus).toHaveBeenCalledWith("2");
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ game_id: 2, state: "active" });
+    });
+
+    test("retorna 404 cuando el juego no existe", async () => {
+      // Arrange
+      getGameStatus.mockResolvedValue({ success: false, statusCode: 404, errors: ["Juego no encontrado."] });
+
+      // Act
+      const response = await request(app).get("/api/games/99/state");
+
+      // Assert
+      expect(response.status).toBe(404);
+    });
+  });
+
+  describe("GET /api/games/:id/players", () => {
+    test("retorna 200 con la lista de jugadores", async () => {
+      // Arrange
+      getPlayersInGame.mockResolvedValue({ success: true, data: { game_id: 2, players: ["alice", "bob"] } });
+
+      // Act
+      const response = await request(app).get("/api/games/2/players");
+
+      // Assert
+      expect(getPlayersInGame).toHaveBeenCalledWith("2");
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ game_id: 2, players: ["alice", "bob"] });
+    });
+
+    test("retorna 404 cuando el juego no existe", async () => {
+      // Arrange
+      getPlayersInGame.mockResolvedValue({ success: false, statusCode: 404, errors: ["Juego no encontrado."] });
+
+      // Act
+      const response = await request(app).get("/api/games/99/players");
+
+      // Assert
+      expect(response.status).toBe(404);
+    });
+  });
+
+  describe("GET /api/games/:id/current-player", () => {
+    test("retorna 200 con el jugador actual", async () => {
+      // Arrange
+      getCurrentPlayer.mockResolvedValue({ success: true, data: { game_id: 2, current_player: "alice" } });
+
+      // Act
+      const response = await request(app).get("/api/games/2/current-player");
+
+      // Assert
+      expect(getCurrentPlayer).toHaveBeenCalledWith("2");
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ game_id: 2, current_player: "alice" });
+    });
+
+    test("retorna 404 cuando el juego no existe", async () => {
+      // Arrange
+      getCurrentPlayer.mockResolvedValue({ success: false, statusCode: 404, errors: ["Juego no encontrado."] });
+
+      // Act
+      const response = await request(app).get("/api/games/99/current-player");
+
+      // Assert
+      expect(response.status).toBe(404);
+    });
+  });
+
+  describe("GET /api/games/:id/top-card", () => {
+    test("retorna 200 con la carta superior", async () => {
+      // Arrange
+      getTopCard.mockResolvedValue({ success: true, data: { game_id: 2, top_card: { color: "green", value: "+2" } } });
+
+      // Act
+      const response = await request(app).get("/api/games/2/top-card");
+
+      // Assert
+      expect(getTopCard).toHaveBeenCalledWith("2");
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ game_id: 2, top_card: { color: "green", value: "+2" } });
+    });
+
+    test("retorna 404 cuando el juego no existe", async () => {
+      // Arrange
+      getTopCard.mockResolvedValue({ success: false, statusCode: 404, errors: ["Juego no encontrado."] });
+
+      // Act
+      const response = await request(app).get("/api/games/99/top-card");
+
+      // Assert
+      expect(response.status).toBe(404);
+    });
+  });
+
+  describe("GET /api/games/:id/scores", () => {
+    test("retorna 200 con los scores agrupados", async () => {
+      // Arrange
+      getGameScores.mockResolvedValue({ success: true, data: { game_id: 2, scores: { alice: 120 } } });
+
+      // Act
+      const response = await request(app).get("/api/games/2/scores");
+
+      // Assert
+      expect(getGameScores).toHaveBeenCalledWith("2");
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ game_id: 2, scores: { alice: 120 } });
+    });
+
+    test("retorna 404 cuando el juego no existe", async () => {
+      // Arrange
+      getGameScores.mockResolvedValue({ success: false, statusCode: 404, errors: ["Juego no encontrado."] });
+
+      // Act
+      const response = await request(app).get("/api/games/99/scores");
+
+      // Assert
+      expect(response.status).toBe(404);
     });
   });
 
