@@ -1,291 +1,556 @@
 # UNO Capstone — Backend Funcional en Node.js
 
-Proyecto final de la materia Programación 4. Consiste en desarrollar el backend de una versión digital del juego de cartas **UNO**, aplicando principios de **programación funcional**: funciones puras, inmutabilidad de datos y mínimos efectos secundarios.
-
-## Objetivo del proyecto
-
-Construir una API REST en Node.js que permita:
-
-- Gestionar jugadores.
-- Gestionar partidas (juegos).
-- Gestionar las cartas de cada partida.
-- Registrar y consultar los scores históricos de los jugadores.
-
-Todo esto respetando una **arquitectura de tres capas** (presentación, lógica de negocio y acceso a datos), usando un **ORM** para la persistencia y priorizando funciones puras siempre que sea posible.
+[![Node.js](https://img.shields.io/badge/Node.js-v18%2B-339933?logo=nodedotjs&logoColor=white)](package.json)
+[![Express.js](https://img.shields.io/badge/Express.js-v5.x-000000?logo=express&logoColor=white)](package.json)
+[![JavaScript](https://img.shields.io/badge/JavaScript-ES6%2B-F7DF1E?logo=javascript&logoColor=black)](package.json)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-v15%2B-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Sequelize](https://img.shields.io/badge/Sequelize-ORM-52B0E7?logo=sequelize&logoColor=white)](package.json)
 
 
-## Arquitectura
+[![Tests](https://img.shields.io/badge/tests-294%20%7C%2021%20suites-blue)](package.json)
+[![Coverage](https://img.shields.io/badge/coverage->80%25-brightgreen)](sonar-project.properties)
+[![Jest Tests](https://img.shields.io/badge/testing-Jest-C21325?logo=jest&logoColor=white)](package.json)
+[![HTTP Testing](https://img.shields.io/badge/HTTP_Tests-Supertest-28A745)](package.json)
+
+
+
+Proyecto final de Programacion 4. Backend REST para una version digital del juego de
+cartas **UNO**, aplicando principios de **programacion funcional**, **SOLID** y
+**testing estructurado** con Node.js + Express + Sequelize + PostgreSQL.
+
+---
+
+## Stack tecnologico
+
+| Categoria | Tecnologia | Uso |
+|---|---|---|
+| Runtime | Node.js 18+ | Ejecucion del servidor |
+| Framework | Express 5 | Enrutamiento y middleware HTTP |
+| ORM | Sequelize 6 | Definicion de modelos y consultas |
+| Base de datos | PostgreSQL | Persistencia relacional |
+| Auth | `jsonwebtoken` + `bcryptjs` | JWT (sign/verify/jti) + hash de passwords |
+| FP | Ramda | `R.map`, `R.allPass`, currying, point-free |
+| Testing | Jest + Supertest | Unitarios, integracion, coverage |
+| CI/CD | GitLab CI + SonarCloud | Build → test → coverage → publish |
+
+---
+
+## Arquitectura de tres capas
+
+El proyecto sigue una separacion estricta: cada capa solo conoce a la inmediatamente
+inferior. Esto permite testear cada capa en **aislamiento total** y reemplazar una sin
+tocar las demas (DIP).
+
+```mermaid
+flowchart LR
+    A[HTTP Request] --> B[Express / Routes]
+    B --> C[Controller]
+    C --> D[Service]
+    D --> E[Validator]
+    D --> F[Repository]
+    F --> G[Sequelize Model]
+    G --> H[(PostgreSQL)]
+```
 
 ```
 src/
-  config/        -> configuración de entorno y base de datos
-  models/        -> definición de entidades (Sequelize)
-  repositories/  -> acceso a datos (única capa que habla con Sequelize)
-  services/      -> lógica de negocio y validaciones (funciones puras)
-  controllers/   -> capa de presentación (traduce HTTP <-> negocio)
-  routes/        -> definición de endpoints
-  app.js         -> configuración de Express
-  server.js      -> punto de entrada, conecta DB y levanta el servidor
+├── validators/     → Funciones puras de validacion (sin I/O)
+├── errors/         → Errores de dominio + mapeo a HTTP (OCP)
+├── middlewares/    → Autenticacion JWT (verify + blacklist jti)
+├── models/         → Definicion de entidades (Sequelize)
+├── repositories/   → Acceso a datos (unica capa que habla con Sequelize)
+├── services/       → Logica de negocio (orquesta: valida → repositorio → respuesta)
+├── controllers/    → Traduccion HTTP ↔ negocio (sin reglas, sin DB)
+├── routes/         → Definicion de endpoints
+├── config/         → Variables de entorno, conexion DB, seed automatico
+├── app.js          → Configuracion de Express + error handler centralizado
+└── server.js       → Punto de entrada: conecta DB, ejecuta seed, levanta servidor
+```
+
+---
+
+## Base de datos
+
+8 tablas con restricciones de integridad (FK, UNIQUE, ENUM). El seed (`docs/seed.sql`)
+puebla datos de prueba al arrancar en desarrollo.
+
+```mermaid
+erDiagram
+    users ||--o{ players : "userId (1:1)"
+    users ||--o{ games : "creatorId"
+    users ||--o{ game_players : "participates"
+    games ||--o{ game_players : "has"
+    games ||--o{ cards : "contains"
+    games ||--o{ scores : "tracks"
+    players ||--o{ scores : "earns"
+    users ||--o{ blacklisted_tokens : "revokes jti"
+
+    users {
+        serial id PK
+        varchar username UK
+        varchar email UK
+        varchar password
+    }
+    players {
+        serial id PK
+        varchar name
+        int age
+        varchar email UK
+        int userId FK
+    }
+    games {
+        serial id PK
+        varchar title
+        enum status "waiting|active|finished"
+        int maxPlayers
+        int creatorId FK
+    }
+    game_players {
+        serial id PK
+        int gameId FK
+        int userId FK
+        boolean isReady
+        timestamp joinedAt
+    }
+    cards {
+        serial id PK
+        enum color "red|yellow|green|blue|wild"
+        varchar value
+        int gameId FK
+    }
+    scores {
+        serial id PK
+        int score
+        int playerId FK
+        int gameId FK
+        timestamp timestamp
+    }
+    blacklisted_tokens {
+        serial id PK
+        varchar jti UK
+        timestamp expiresAt
+    }
+```
+
+El seed inserta IDs explicitos. Para evitar colisiones de secuencia en registros
+posteriores, el SQL cierra con `SELECT setval(...)` por cada tabla — sincroniza las
+secuencias de PostgreSQL al valor maximo real.
+
+---
+
+## Ciclo de vida de una request
+
+Cada peticion recorre el pipeline completo. La autenticacion JWT ocurre a nivel de
+middleware; la validacion de datos es pura y ocurre en el service.
+
+```mermaid
+sequenceDiagram
+    participant Cliente
+    participant Route
+    participant AuthMiddleware
+    participant Controller
+    participant Service
+    participant Validator
+    participant Repository
+    participant Sequelize
+    participant PostgreSQL
+
+    Cliente->>Route: HTTP Request (con/sin Bearer token)
+    Route->>AuthMiddleware: verificar JWT (si requiere auth)
+    AuthMiddleware-->>Route: req.user { userId, username, email, jti }
+    Route->>Controller: req.user + req.body/params
+    Controller->>Service: datos normalizados
+    Service->>Validator: validar datos
+    Validator-->>Service: { isValid, errors }
+    alt validacion falla
+        Service-->>Controller: { success: false, errors }
+        Controller-->>Cliente: 400
+    else validacion OK
+        Service->>Repository: operacion CRUD
+        Repository->>Sequelize: consulta
+        Sequelize->>PostgreSQL: SQL
+        PostgreSQL-->>Sequelize: resultado
+        Sequelize-->>Repository: instancia
+        Repository-->>Service: objeto plano (toJSON)
+        Service-->>Controller: { success: true, data }
+        Controller-->>Cliente: 200/201/204
+    end
+```
+
+---
+
+## Endpoints
+
+7 dominios organizados igual que `src/routes/`, `src/services/` y la coleccion de
+Postman. Todos los ejemplos detallados de request/response estan en
+`docs/UNO-Capstone.postman_collection.json`.
+
+### Auth — `/api/auth`
+
+| Metodo | Ruta | Descripcion | Status |
+|---|---|---|---|
+| `POST` | `/auth/register` | Registrar usuario | 201 / 400 / 409 |
+| `POST` | `/auth/login` | Iniciar sesion, devuelve JWT | 200 / 401 |
+| `POST` | `/auth/logout` | Revocar token (blacklist jti) 🔒 | 200 / 401 |
+| `GET` | `/auth/profile` | Perfil del usuario autenticado 🔒 | 200 / 404 |
+
+🔒 = requiere `Authorization: Bearer <token>`
+
+### Players — `/api/players`
+
+| Metodo | Ruta | Descripcion | Status |
+|---|---|---|---|
+| `POST` | `/players` | Crear jugador | 201 / 400 |
+| `GET` | `/players` | Listar jugadores | 200 |
+| `GET` | `/players/:id` | Obtener jugador por id | 200 / 404 |
+| `PUT` | `/players/:id` | Actualizar jugador | 200 / 400 / 404 |
+| `DELETE` | `/players/:id` | Eliminar jugador | 204 / 404 |
+
+### Games — `/api/games`
+
+| Metodo | Ruta | Descripcion | Status |
+|---|---|---|---|
+| `GET` | `/games` | Listar juegos | 200 |
+| `GET` | `/games/:id` | Obtener juego por id | 200 / 404 |
+| `PUT` | `/games/:id` | Actualizar juego | 200 / 400 / 404 |
+| `DELETE` | `/games/:id` | Eliminar juego | 204 / 404 |
+
+### Game Sessions — `/api/games` (requieren auth)
+
+| Metodo | Ruta | Descripcion | Status |
+|---|---|---|---|
+| `POST` | `/games` | Crear juego (creador se une automaticamente) 🔒 | 201 / 400 / 401 |
+| `POST` | `/games/:id/join` | Unirse a un juego `waiting` 🔒 | 200 / 401 / 404 / 409 |
+| `POST` | `/games/:id/ready` | Marcarse como listo 🔒 | 200 / 401 / 404 |
+| `POST` | `/games/:id/start` | Iniciar (solo creador, >= 2 players, todos ready) 🔒 | 200 / 401 / 403 / 409 |
+| `POST` | `/games/:id/leave` | Abandonar juego 🔒 | 200 / 401 / 404 / 409 |
+| `POST` | `/games/:id/end` | Finalizar (solo creador, juego activo) 🔒 | 200 / 401 / 403 / 409 |
+
+Al unirse o crear juego, se auto-crea un perfil `Player` vinculado al usuario si no
+existe (`ensurePlayerForUser`).
+
+### Game State — `/api/games` (lectura publica)
+
+| Metodo | Ruta | Descripcion | Status |
+|---|---|---|---|
+| `GET` | `/games/:id/state` | Estado del juego (`waiting`/`active`/`finished`) | 200 / 404 |
+| `GET` | `/games/:id/players` | Lista de jugadores del juego | 200 / 404 |
+| `GET` | `/games/:id/current-player` | Jugador actual (el que se unio primero) | 200 / 404 |
+| `GET` | `/games/:id/top-card` | Carta superior de la pila de descartes | 200 / 404 |
+| `GET` | `/games/:id/scores` | Puntuaciones agrupadas por username | 200 / 404 |
+
+Los endpoints de Game State resuelven IDs a nombres de usuario: la DB guarda
+`playerId`, la API devuelve `"alice": 120`. Esta traduccion ocurre en
+`game-state.service.js`.
+
+### Cards — `/api/cards`
+
+| Metodo | Ruta | Descripcion | Status |
+|---|---|---|---|
+| `POST` | `/cards` | Crear carta | 201 / 400 |
+| `GET` | `/cards` | Listar cartas | 200 |
+| `GET` | `/cards/:id` | Obtener carta por id | 200 / 404 |
+| `PUT` | `/cards/:id` | Actualizar carta | 200 / 400 / 404 |
+| `DELETE` | `/cards/:id` | Eliminar carta | 204 / 404 |
+
+`color` acepta: `red`, `yellow`, `green`, `blue`, `wild`. `gameId` es obligatorio.
+
+### Scores — `/api/scores`
+
+| Metodo | Ruta | Descripcion | Status |
+|---|---|---|---|
+| `POST` | `/scores` | Registrar score | 201 / 400 |
+| `GET` | `/scores` | Listar scores | 200 |
+| `GET` | `/scores/:id` | Obtener score por id | 200 / 404 |
+| `PUT` | `/scores/:id` | Actualizar score | 200 / 400 / 404 |
+| `DELETE` | `/scores/:id` | Eliminar score | 204 / 404 |
+
+`score` debe ser entero positivo. `playerId` y `gameId` son obligatorios con FK.
+El registro historico usa `timestamp` en lugar de `createdAt`.
+
+---
+
+## Programacion Funcional
+
+6 conceptos del paradigma funcional aplicados en el codigo. Cada uno se conecta
+directamente a la teoria vista en clase.
+
+### 1. Funciones puras (transparencia referencial)
+
+> Misma entrada → misma salida. Sin efectos secundarios.
+
+```js
+// src/validators/card.validator.js:31
+export const validateCardData = (data) => { ... }
+// → devuelve { isValid, errors } sin tocar variables externas, sin I/O.
+```
+
+**Por que importa:** la funcion es reemplazable por su resultado en cualquier parte
+del codigo sin cambiar el comportamiento. Esto la hace **testeable como caja negra**:
+cero setup, cero mocks. Los 6 validadores del proyecto son puros por diseno.
+
+### 2. Funciones de orden superior (HOF — patron Decorator en FP)
+
+> Recibe una funcion como argumento o devuelve una funcion.
+
+```js
+// src/services/card.service.js:17
+const toResult = async (operation) => {
+  try { return { success: true, data: await operation() }; }
+  catch (e) {
+    if (e instanceof ForeignKeyViolationError) return { success: false, errors: [e.message] };
+    throw e;
+  }
+};
+```
+
+**Por que importa:** `toResult` envuelve cualquier operacion async con manejo de
+errores. Sin esta HOF, cada funcion del service repetiria el mismo `try/catch`.
+Extrae el **cross-cutting concern** en un solo lugar — DRY sin repetir codigo. Es el
+equivalente funcional del patron Decorator de OOP.
+
+### 3. Aplicacion parcial y estilo point-free
+
+> Ramda esta currificada: `R.map(fn)` ya es una funcion reusable.
+
+```js
+// src/repositories/player.repository.js:17
+return R.map(toPlainObject, players);
+// `R.map(toPlainObject)` por si solo ya es (list) => R.map(toPlainObject, list)
+```
+
+**Por que importa:** sin Ramda habria que escribir `(arr) => arr.map(fn)` manualmente
+cada vez. La aplicacion parcial automatica elimina wrappers redundantes y habilita el
+estilo **point-free**: codigo que describe QUE transformacion sin nombrar variables
+intermedias. Los 5 repositorios usan el mismo patron.
+
+### 4. Inmutabilidad
+
+> No mutar estructuras existentes; crear nuevas.
+
+```js
+// src/repositories/player.repository.js:8
+const toPlainObject = (instance) => instance.toJSON();
+// toJSON() crea un objeto plano nuevo — la instancia Sequelize queda intacta
+```
+
+**Por que importa:** en un backend asincrono, entre `await` y `await` otro callback
+puede ejecutarse. Si mutaras un objeto compartido, tendrias condiciones de carrera
+logicas. `toJSON` + `R.map` garantizan que cada transformacion produce datos nuevos
+sin tocar los originales. Ademas, `R.map` es declarativo: describe el resultado
+deseado, no el proceso iterativo — menos codigo, menos bugs.
+
+### 5. Composicion funcional (pipeline de capas)
+
+> Funciones pequenas encadenadas donde la salida de una es la entrada de la siguiente.
+
+```
+routes → controller → service → validator/repository → model → DB
+```
+
+**Por que importa:** cada capa es una funcion que transforma datos y los pasa a la
+siguiente. Ninguna capa depende de COMO funciona la siguiente, solo de su **contrato**
+(firma de la funcion). Mockea el repository y el service funciona identico — eso es
+**DIP en FP**: depender de abstracciones, no de implementaciones concretas.
+
+### 6. Declarativo vs Imperativo
+
+> Describir QUE resultado quiero, no COMO construirlo.
+
+```js
+// src/services/game-state.service.js:44 — declarativo con reduce
+const first = participations.reduce((acc, p) =>
+  new Date(p.joinedAt) < new Date(acc.joinedAt) ? p : acc
+);
+
+// src/validators/card.validator.js:24 — declarativo con Ramda
+const isValidCard = R.allPass([isColorValid, isValuePresent, isGameIdPresent]);
+```
+
+**Por que importa:** el codigo declarativo es mas corto, mas legible y elimina la
+gestion manual de estado intermedio (contadores, flags, acumuladores mutables).
+`reduce` describe "el primer jugador por joinedAt"; un `for` describiria cada paso
+de la iteracion.
+
+---
+
+
+---
+
+## Testing
+
+```mermaid
+flowchart LR
+    A[Unit Tests<br/>repositories] --> B[Unit Tests<br/>services]
+    B --> C[Integration Tests<br/>controllers]
+    C --> D[Coverage<br/>lcov.info]
+    D --> E[SonarCloud<br/>quality gate]
+```
+
+### Estructura
+
+```
 test/
-  unit/          -> tests de servicios y repositorios con dependencias mockeadas
-    services/
-    repositories/
-  integration/   -> tests de endpoints con Supertest
-    controllers/
+├── unit/
+│   ├── repositories/    → Modelo Sequelize mockeado
+│   ├── services/        → Repository mockeado
+│   └── middlewares/     → Dependencias mockeadas
+└── integration/
+    └── controllers/     → Supertest + service mockeado
 ```
 
-**Flujo de una petición:** `routes -> controller -> service -> repository -> modelo (Sequelize) -> base de datos`
+### Patron AAA
 
-Cada capa solo conoce a la capa inmediatamente inferior, lo que facilita testear, mantener y escalar el proyecto.
+Cada test separa tres fases con comentarios:
 
+```js
+// test/unit/services/score.service.test.js
+test("retorna error cuando el score es negativo", () => {
+  // Arrange — preparar datos
+  const scoreData = { playerId: 1, gameId: 1, score: -10 };
 
-## Entidades y endpoints
+  // Act — ejecutar la funcion bajo prueba
+  const result = validateScoreData(scoreData);
 
-| Entidad | Endpoint base | Estado |
+  // Assert — verificar resultado
+  expect(result.isValid).toBe(false);
+  expect(result.errors).toContain("El score debe ser un numero entero positivo.");
+});
+```
+
+### Mocking ESM
+
+Los `import` de ESM son estaticos — `jest.mock()` tradicional no funciona. Se usa
+`jest.unstable_mockModule` + import dinamico:
+
+```js
+jest.unstable_mockModule("../../../src/repositories/score.repository.js", () => ({
+  createScore: jest.fn(),
+  findAllScores: jest.fn(),
+}));
+const { createScore } = await import("../../../src/repositories/score.repository.js");
+```
+
+### Caja negra
+
+Los tests validan el **contrato** (entrada → salida), no la implementacion interna.
+Esto permite refactorizar el codigo sin tocar los tests: mientras la entrada y la
+salida sean iguales, el test sigue en verde.
+
+### Supertest vs Axios
+
+| | Supertest | Axios |
 |---|---|---|
-| Players | `/api/players` | Implementado |
-| Games | `/api/games` | Implementado |
-| Cards | `/api/cards` | Implementado |
-| Scores | `/api/scores` | Implementado |
-| Auth | `/api/auth` | Implementado |
+| Que es | Libreria para testear servidores HTTP | Cliente HTTP para consumir APIs |
+| Como funciona | Inyecta requests en el pipeline de Express **en memoria** | Hace requests HTTP reales a una URL |
+| Requiere servidor corriendo | No — la app se levanta en memoria | Si — necesita `app.listen(puerto)` |
+| Velocidad | Muy rapido (sin TCP) | Mas lento (handshake TCP real) |
+| Puertos | No ocupa puertos | Riesgo de colisiones entre suites |
 
-### Endpoints de Auth
+**¿Por que Supertest y no Axios?** Con 21 suites de test, si cada una tuviera que
+hacer `app.listen()` y `server.close()`, tendriamos conflictos de puertos, setup
+extra y tests mas lentos. Supertest es la herramienta estandar para testear
+servidores Express. Axios es un cliente HTTP de proposito general — ideal para
+frontends o llamadas entre backends, no para testear el propio servidor.
 
-| Método | Ruta | Descripción | Respuestas |
-|---|---|---|---|
-| `POST` | `/api/auth/register` | Registra un nuevo usuario | `201` / `400` / `409` |
-| `POST` | `/api/auth/login` | Inicia sesión y devuelve un JWT | `200` / `401` |
-| `POST` | `/api/auth/logout` | Revoca el token de acceso (requiere token) | `200` / `401` |
-| `GET` | `/api/auth/profile` | Obtiene el perfil del usuario (requiere token) | `200` / `404` / `401` |
-
-La contraseña se guarda hasheada con **bcryptjs** y la sesión usa **JWT** (`jsonwebtoken`).
-Al cerrar sesión, el token se agrega a una blacklist (`BlacklistedToken`) para invalidarlo.
-Los endpoints `logout` y `profile` requieren el header `Authorization: Bearer <token>`.
-
-Ejemplos:
-
-```json
-// POST /api/auth/register
-{
-  "username": "example_user",
-  "email": "example@example.com",
-  "password": "password123"
-}
-```
-```json
-// 201 Created
-{ "message": "User registered successfully" }
-```
-```json
-// POST /api/auth/login
-{ "username": "example_user", "password": "password123" }
-```
-```json
-// 200 OK
-{ "access_token": "eyJhbGciOiJIUzI1NiIs..." }
-```
-
-### Endpoints de Players
-
-| Método | Ruta | Descripción | Respuestas |
-|---|---|---|---|
-| `POST` | `/api/players` | Crea un jugador | `201` / `400` |
-| `GET` | `/api/players` | Lista todos los jugadores | `200` |
-| `GET` | `/api/players/:id` | Obtiene un jugador por id | `200` / `404` |
-| `PUT` | `/api/players/:id` | Actualiza un jugador | `200` / `400` / `404` |
-| `DELETE` | `/api/players/:id` | Elimina un jugador | `204` / `404` |
-
-Ejemplo de creación:
-
-```json
-// POST /api/players
-{
-  "name": "Alice",
-  "age": 28,
-  "email": "alice@example.com"
-}
-```
-
-```json
-// 201 Created
-{
-  "id": 1,
-  "name": "Alice",
-  "age": 28,
-  "email": "alice@example.com",
-  "createdAt": "2026-08-03T10:00:00.000Z",
-  "updatedAt": "2026-08-03T10:00:00.000Z"
-}
-```
-
-### Endpoints de Games
-
-| Método | Ruta | Descripción | Respuestas |
-|---|---|---|---|
-| `GET` | `/api/games` | Lista todos los juegos | `200` |
-| `GET` | `/api/games/:id` | Obtiene un juego por id | `200` / `404` |
-| `PUT` | `/api/games/:id` | Actualiza un juego | `200` / `400` / `404` |
-| `DELETE` | `/api/games/:id` | Elimina un juego | `204` / `404` |
-
-El campo `status` acepta los valores `waiting`, `active` o `finished`. El campo `maxPlayers` debe ser un entero positivo.
-
-### Endpoints de Game Sessions (requieren token)
-
-| Método | Ruta | Descripción | Respuestas |
-|---|---|---|---|
-| `POST` | `/api/games` | Crea un juego como usuario autenticado (lo une como creador) | `201` / `400` / `401` |
-| `POST` | `/api/games/:id/join` | Une al usuario a un juego en estado `waiting` | `200` / `400` / `401` / `404` / `409` |
-| `POST` | `/api/games/:id/ready` | Marca al usuario como listo | `200` / `401` / `404` |
-| `POST` | `/api/games/:id/start` | Inicia el juego (solo el creador, con >= 2 jugadores y todos listos) | `200` / `401` / `403` / `404` / `409` |
-| `POST` | `/api/games/:id/leave` | Abandona el juego | `200` / `401` / `404` / `409` |
-| `POST` | `/api/games/:id/end` | Finaliza el juego (solo el creador) | `200` / `401` / `403` / `404` / `409` |
-
-Estos endpoints requieren el header `Authorization: Bearer <token>` del login. Al unirse o crear
-un juego, se auto-crea un perfil `Player` vinculado al usuario si no existe.
-
-Ejemplo de creación:
-
-```json
-// POST /api/games  (Authorization: Bearer <token>)
-{
-  "title": "UNO",
-  "maxPlayers": 4
-}
-```
-
-```json
-// 201 Created
-{ "message": "Game created successfully", "game_id": 1 }
-```
-
-### Endpoints de Game State (lectura, sin auth)
-
-| Método | Ruta | Descripción | Respuestas |
-|---|---|---|---|
-| `GET` | `/api/games/:id/state` | Estado actual del juego (`waiting`/`active`/`finished`) | `200` / `404` |
-| `GET` | `/api/games/:id/players` | Lista de jugadores del juego | `200` / `404` |
-| `GET` | `/api/games/:id/current-player` | Jugador actual (el que se unió primero) | `200` / `404` |
-| `GET` | `/api/games/:id/top-card` | Carta superior de la pila de descartes | `200` / `404` |
-| `GET` | `/api/games/:id/scores` | Puntuaciones de los jugadores agrupadas por username | `200` / `404` |
-
-Ejemplo:
-
-```json
-// GET /api/games/2/state
-{ "game_id": 2, "state": "active" }
-```
-
-```json
-// GET /api/games/2/scores
-{ "game_id": 2, "scores": { "alice": 120 } }
-```
-
-### Endpoints de Cards
-
-| Método | Ruta | Descripción | Respuestas |
-|---|---|---|---|
-| `POST` | `/api/cards` | Crea una carta | `201` / `400` |
-| `GET` | `/api/cards` | Lista todas las cartas | `200` |
-| `GET` | `/api/cards/:id` | Obtiene una carta por id | `200` / `404` |
-| `PUT` | `/api/cards/:id` | Actualiza una carta | `200` / `400` / `404` |
-| `DELETE` | `/api/cards/:id` | Elimina una carta | `204` / `404` |
-
-El campo `color` acepta los valores `red`, `yellow`, `green`, `blue` o `wild`. El campo `gameId` es obligatorio (una carta pertenece a un juego).
-
-Ejemplo de creación:
-
-```json
-// POST /api/cards
-{
-  "color": "blue",
-  "value": "3",
-  "gameId": 1
-}
-```
-
-```json
-// 201 Created
-{
-  "id": 1,
-  "color": "blue",
-  "value": "3",
-  "gameId": 1,
-  "createdAt": "2026-08-03T10:00:00.000Z",
-  "updatedAt": "2026-08-03T10:00:00.000Z"
-}
-```
-
-### Endpoints de Scores
-
-| Método | Ruta | Descripción | Respuestas |
-|---|---|---|---|
-| `POST` | `/api/scores` | Registra un score | `201` / `400` |
-| `GET` | `/api/scores` | Lista todos los scores | `200` |
-| `GET` | `/api/scores/:id` | Obtiene un score por id | `200` / `404` |
-| `PUT` | `/api/scores/:id` | Actualiza un score | `200` / `400` / `404` |
-| `DELETE` | `/api/scores/:id` | Elimina un score | `204` / `404` |
-
-El campo `score` debe ser un número entero positivo. Los campos `playerId` y `gameId` son obligatorios (el score pertenece a un jugador en un juego). El registro histórico usa `timestamp` en lugar de `createdAt` y no expone `updatedAt`.
-
-Ejemplo de creación:
-
-```json
-// POST /api/scores
-{
-  "playerId": 1,
-  "gameId": 1,
-  "score": 200
-}
-```
-
-```json
-// 201 Created
-{
-  "id": 1,
-  "playerId": 1,
-  "gameId": 1,
-  "score": 200,
-  "timestamp": "2026-08-03T10:00:00.000Z"
-}
-```
-
-
-## Tests
-
-Los tests están organizados en la carpeta `test/` separando **unitarios** (con dependencias externas mockeadas) de **integración** (endpoints reales vía Supertest). Se usa el patrón **AAA** (Arrange, Act, Assert).
+### Cobertura
 
 ```bash
-# Ejecutar toda la suite
-npm test
-
-# Ejecutar solo unitarios
-npx jest test/unit
-
-# Ejecutar solo integración
-npx jest test/integration
+npm test -- --coverage
+# 294 tests en 21 suites
+# Coverage: 97.74% statements
 ```
 
+Jest genera `coverage/lcov.info`, consumido por **SonarCloud** en el pipeline de CI.
+La configuracion esta en `sonar-project.properties`.
 
-## Requisitos
+---
 
-- Node.js 18+
-- Base de datos PostgreSQL
+## CI/CD
 
-## Instalación y ejecución
+```mermaid
+flowchart LR
+    A[Push] --> B[Build<br/>npm ci]
+    B --> C[Test<br/>npm test -- --coverage]
+    C --> D[SonarCloud<br/>quality gate]
+    C --> E[Publish<br/>dist/uno-capstone.tar.gz]
+
+    D -.-> F{main only}
+    E -.-> G{main only}
+```
+
+Pipeline en `.gitlab-ci.yml` con 4 stages:
+
+| Stage | Que hace | Corre en |
+|---|---|---|
+| `build` | `npm ci` + cache de `node_modules/` | MRs, develop, main |
+| `test` | `npm test -- --coverage`, genera `coverage/lcov.info` | MRs, develop, main |
+| `sonarcloud` | SonarScanner lee `lcov.info` y evalua quality gate | main |
+| `publish` | Empaqueta `dist/uno-capstone.tar.gz` | main |
+
+---
+
+## Instalacion y uso
+
+### Requisitos
+
+- Node.js >= 18
+- PostgreSQL (la DB se crea automaticamente al iniciar)
+
+### Setup
 
 ```bash
-# Instalar dependencias
+# 1. Clonar e instalar
+git clone <repo-url>
+cd UNO-capstone
 npm install
 
-# Configurar variables de entorno
+# 2. Configurar entorno
 cp .env.example .env
+# Editar .env con tus credenciales de PostgreSQL
+# DB_SEED=true puebla datos de prueba al iniciar
+# NODE_ENV=development habilita el seed
 
-# Levantar el servidor en modo desarrollo
+# 3. Levantar servidor
 npm run dev
+# → http://localhost:3000
+# → GET /health para verificar
 ```
 
-El servidor corre por defecto en `http://localhost:3000`. Puedes verificar que está activo con:
+### Comandos
 
-```
-GET http://localhost:3000/health
-```
+| Comando | Descripcion |
+|---|---|
+| `npm run dev` | Servidor con nodemon + seed automatico |
+| `npm start` | Servidor en produccion |
+| `npm test` | 294 tests (21 suites) |
+| `npm test -- --coverage` | Tests + reporte de cobertura |
+| `npx jest test/unit` | Solo tests unitarios |
+| `npx jest test/integration` | Solo tests de integracion |
+
+### Variables de entorno
+
+| Variable | Default | Descripcion |
+|---|---|---|
+| `PORT` | `3000` | Puerto del servidor |
+| `NODE_ENV` | `development` | Entorno (`development` habilita seed) |
+| `JWT_SECRET` | `dev-secret` | Clave para firmar JWT |
+| `JWT_EXPIRES_IN` | `1h` | Expiracion del token |
+| `DB_SEED` | `false` | Si es `true` y `NODE_ENV=development`, trunca, recrea y siembra la BD |
+| `DB_HOST` | `localhost` | Host de PostgreSQL |
+| `DB_PORT` | `5432` | Puerto de PostgreSQL |
+| `DB_NAME` | `uno_capstone` | Nombre de la base de datos |
+| `DB_USER` | `postgres` | Usuario de PostgreSQL |
+| `DB_PASSWORD` | `postgres` | Contrasena de PostgreSQL |
+
+### Postman
+
+Importa `docs/UNO-Capstone.postman_collection.json` en Postman. La coleccion tiene 7
+carpetas alineadas al seed:
+- Auth (register, login, logout, profile)
+- Players, Games, Cards, Scores (CRUD completo)
+- Game Sessions (create, join, ready, start, leave, end)
+- Game State (state, players, current-player, top-card, scores)
+
+Usa la variable `{{baseUrl}}` (default: `http://localhost:3000/api`) y
+`{{accessToken}}` (se asigna automaticamente al hacer login).
