@@ -7,11 +7,13 @@
 [![Sequelize](https://img.shields.io/badge/Sequelize-ORM-52B0E7?logo=sequelize&logoColor=white)](package.json)
 
 
+
 [![Tests](https://img.shields.io/badge/tests-294%20%7C%2021%20suites-blue)](package.json)
 [![Coverage](https://img.shields.io/badge/coverage->80%25-brightgreen)](sonar-project.properties)
 [![Jest Tests](https://img.shields.io/badge/testing-Jest-C21325?logo=jest&logoColor=white)](package.json)
 [![HTTP Testing](https://img.shields.io/badge/HTTP_Tests-Supertest-28A745)](package.json)
 
+[![Quality gate status](https://sonarcloud.io/api/project_badges/measure?project=programming-4_uno-capstone&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=programming-4_uno-capstone)
 
 
 Proyecto final de Programacion 4. Backend REST para una version digital del juego de
