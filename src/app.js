@@ -3,10 +3,15 @@ import cors from "cors";
 import morgan from "morgan";
 import apiRoutes from "./routes/index.js";
 import { errorStatus } from "./errors/index.js";
+import { env } from "./config/env.js";
 
 export const app = express();
 
-app.use(cors());
+// No exponer el encabezado X-Powered-By (evita divulgar la version de Express).
+app.disable("x-powered-by");
+
+// CORS restringido a un origen configurable; por defecto abierto para desarrollo.
+app.use(cors({ origin: env.corsOrigin }));
 app.use(morgan("dev"));
 app.use(express.json());
 
