@@ -7,23 +7,20 @@ import { seedDatabase } from "./config/seed.js";
 const shouldSeed = () =>
   env.nodeEnv === "development" && env.dbSeed === "true";
 
-const startServer = async () => {
-  try {
-    await connectDatabase();
+// Punto de entrada: conecta la DB, ejecuta el seed (en desarrollo) y levanta el servidor.
+try {
+  await connectDatabase();
 
-    if (shouldSeed()) {
-      await seedDatabase();
-    } else {
-      await syncModels();
-    }
-
-    app.listen(env.port, () => {
-      console.log(`Servidor corriendo en http://localhost:${env.port}`);
-    });
-  } catch (error) {
-    console.error("No fue posible iniciar el servidor:", error.message);
-    process.exit(1);
+  if (shouldSeed()) {
+    await seedDatabase();
+  } else {
+    await syncModels();
   }
-};
 
-startServer();
+  app.listen(env.port, () => {
+    console.log(`Servidor corriendo en http://localhost:${env.port}`);
+  });
+} catch (error) {
+  console.error("No fue posible iniciar el servidor:", error.message);
+  process.exit(1);
+}
