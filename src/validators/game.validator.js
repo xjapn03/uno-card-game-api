@@ -1,6 +1,6 @@
 // Funcion pura: valida los datos de un juego sin tocar nada externo.
 
-const VALID_STATUSES = ["waiting", "active", "finished"];
+const VALID_STATUSES = new Set(["waiting", "active", "finished"]);
 
 export const validateGameData = (data) => {
   const errors = [];
@@ -12,7 +12,7 @@ export const validateGameData = (data) => {
   if (
     data.status !== undefined &&
     data.status !== null &&
-    !VALID_STATUSES.includes(data.status)
+    !VALID_STATUSES.has(data.status)
   ) {
     errors.push("El estado debe ser waiting, active o finished.");
   }
