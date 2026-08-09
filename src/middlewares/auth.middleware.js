@@ -33,6 +33,7 @@ export const authenticate = async (req, res, next) => {
     };
     return next();
   } catch (error) {
+    console.error("JWT verification failed:", error.message);
     return res.status(401).json({ error: "Token invalido o expirado." });
   }
 };
