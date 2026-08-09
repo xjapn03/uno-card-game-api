@@ -1,4 +1,3 @@
-import { sequelize } from "../config/database.js";
 import { Player } from "./player.model.js";
 import { Game } from "./game.model.js";
 import { Card } from "./card.model.js";
