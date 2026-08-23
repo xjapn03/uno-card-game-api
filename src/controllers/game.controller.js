@@ -22,6 +22,7 @@ import {
 } from "../services/game-state.service.js";
 import { dealCardsForGame } from "../services/deck.service.js";
 import { playCard, drawCard } from "../services/turn.service.js";
+import { sayUno } from "../services/uno-call.service.js";
 
 // Capa de presentacion: traduce HTTP <-> logica de negocio.
 // No contiene reglas de negocio ni acceso a datos.
@@ -158,6 +159,16 @@ export const playCardHandler = async (req, res) => {
 
 export const drawCardHandler = async (req, res) => {
   const result = await drawCard(req.params.id, req.user.userId);
+
+  if (!result.success) {
+    return res.status(result.statusCode).json({ errors: result.errors });
+  }
+
+  return res.status(200).json(result.data);
+};
+
+export const sayUnoHandler = async (req, res) => {
+  const result = await sayUno(req.params.id, req.user.userId);
 
   if (!result.success) {
     return res.status(result.statusCode).json({ errors: result.errors });
