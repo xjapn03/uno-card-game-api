@@ -81,6 +81,9 @@ export const playCard = async (gameId, userId, cardPlayed) => {
         ...state,
         hands: { ...state.hands, [userId]: newHand }, // mano sin la carta jugada
         discardPile: [...state.discardPile, cardPlayed], // carta pasa a descarte
+        // Req. 4: al jugar, la mano cambia -> la declaracion de UNO se resetea
+        // (vuelve a aplicarse solo si la mano queda en 1 carta).
+        unoCalled: { ...state.unoCalled, [userId]: false },
         turnHistory: [
           ...state.turnHistory,
           { type: "play", userId, card: cardPlayed, at: new Date().toISOString() },
@@ -191,6 +194,8 @@ export const drawCard = async (gameId, userId) => {
         deck: restDeck,
         discardPile,
         hands: { ...state.hands, [userId]: [...(state.hands[userId] || []), drawnCard] },
+        // Req. 4: al robar la mano crece -> resetea la declaracion de UNO.
+        unoCalled: { ...state.unoCalled, [userId]: false },
         turnHistory: [
           ...state.turnHistory,
           { type: "draw", userId, card: drawnCard, at: new Date().toISOString() },

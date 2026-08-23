@@ -57,6 +57,24 @@ describe("turn.service", () => {
       expect(saved.currentIndex).toBe(1); // el turno pasa al jugador 2
     });
 
+    test("resetea unoCalled del jugador tras jugar (ya no tiene 1 carta)", async () => {
+      // Arrange: jugador 1 habia dicho UNO (mano de 1 carta) y juega su carta
+      getState.mockReturnValue(
+        buildState({
+          hands: { 1: [{ color: "red", value: "5" }], 2: [{ color: "green", value: "3" }] },
+          unoCalled: { 1: true },
+        })
+      );
+
+      // Act
+      const result = await playCard(1, 1, { color: "red", value: "5" });
+
+      // Assert
+      expect(result.success).toBe(true);
+      const saved = saveState.mock.calls[0][1];
+      expect(saved.unoCalled[1]).toBe(false);
+    });
+
     test("retorna 409 cuando el juego no tiene una partida repartida", async () => {
       // Arrange
       getState.mockReturnValue(null);
@@ -219,6 +237,25 @@ describe("turn.service", () => {
       ]);
       expect(saved.deck).toEqual([]); // el mazo quedo vacio tras robar
       expect(saved.currentIndex).toBe(1); // el turno avanza
+    });
+
+    test("resetea unoCalled del jugador tras robar (la mano vuelve a >1 carta)", async () => {
+      // Arrange: jugador 1 habia dicho UNO (1 carta) y ahora roba
+      getState.mockReturnValue(
+        buildState({
+          deck: [{ color: "green", value: "9" }],
+          hands: { 1: [{ color: "blue", value: "7" }], 2: [{ color: "green", value: "3" }] },
+          unoCalled: { 1: true },
+        })
+      );
+
+      // Act
+      const result = await drawCard(1, 1);
+
+      // Assert
+      expect(result.success).toBe(true);
+      const saved = saveState.mock.calls[0][1];
+      expect(saved.unoCalled[1]).toBe(false);
     });
 
     test("retorna 409 cuando el jugador tiene cartas jugables (no puede forzar robo)", async () => {

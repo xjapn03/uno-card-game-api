@@ -249,6 +249,7 @@ Postman. Todos los ejemplos detallados de request/response estan en
 | `POST` | `/games/:id/deal` | Repartir cartas a los jugadores de un juego activo (Req. 1) 🔒 | 200 / 401 / 400 / 404 / 409 |
 | `POST` | `/games/:id/play` | Jugar una carta válida (Req. 2) 🔒 | 200 / 401 / 400 / 403 / 409 |
 | `POST` | `/games/:id/draw` | Robar una carta si no hay jugadas válidas (Req. 3) 🔒 | 200 / 401 / 403 / 409 |
+| `POST` | `/games/:id/uno` | Decir UNO cuando te queda 1 carta (Req. 4) 🔒 | 200 / 401 / 400 / 409 |
 
 Al unirse o crear juego, se auto-crea un perfil `Player` vinculado al usuario si no
 existe (`ensurePlayerForUser`).
@@ -271,6 +272,13 @@ recorre la mano con `yield` y se corta en el primer hallazgo sin recorrer el res
 (iteración perezosa). Si el mazo se agota, se recicla la pila de descarte (excepto la
 carta superior) como nuevo mazo mezclado con Fisher-Yates (`shuffleDeck` en
 `src/services/deck.service.js`). Al robar, la carta entra a la mano y el turno avanza.
+
+`POST /games/:id/uno` marca `unoCalled[player] = true` cuando al jugador autenticado le
+queda exactamente 1 carta (400 si le quedan más). El monitoreo usa el generador
+`monitorUnoCalls` (`src/services/uno-call.service.js`), que recorre los jugadores y
+entrega con `yield` a quienes tienen 1 carta sin declarar — es la base del desafío
+(Req. 5). Al jugar o robar una carta, la declaración se resetea automáticamente
+(`unoCalled[player] = false`).
 
 ### Game State — `/api/games` (lectura publica)
 
@@ -500,8 +508,8 @@ frontends o llamadas entre backends, no para testear el propio servidor.
 
 ```bash
 npm test -- --coverage
-# 366 tests en 27 suites
-# Coverage: 97.95% statements
+# 377 tests en 28 suites
+# Coverage: 97.93% statements
 ```
 
 Jest genera `coverage/lcov.info`, consumido por **SonarCloud** en el pipeline de CI.

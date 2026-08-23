@@ -176,6 +176,14 @@
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
             "url": { "raw": "{{baseUrl}}/api/games/1/draw", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "draw"] }
           }
+        },
+        {
+          "name": "Say UNO (Req 4)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/games/1/uno", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "uno"] }
+          }
         }
       ]
     },
