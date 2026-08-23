@@ -47,6 +47,7 @@ jest.unstable_mockModule("../../../src/services/turn.service.js", () => ({
 
 jest.unstable_mockModule("../../../src/services/uno-call.service.js", () => ({
   sayUno: jest.fn(),
+  challengeUno: jest.fn(),
 }));
 
 const { verify } = await import("jsonwebtoken");
@@ -59,7 +60,7 @@ const { getGameStatus, getPlayersInGame, getCurrentPlayer, getTopCard, getGameSc
   await import("../../../src/services/game-state.service.js");
 const { dealCardsForGame } = await import("../../../src/services/deck.service.js");
 const { playCard, drawCard } = await import("../../../src/services/turn.service.js");
-const { sayUno } = await import("../../../src/services/uno-call.service.js");
+const { sayUno, challengeUno } = await import("../../../src/services/uno-call.service.js");
 const { app } = await import("../../../src/app.js");
 
 const validToken = () => {
@@ -487,6 +488,49 @@ describe("games.controller (integracion)", () => {
       const response = await request(app)
         .post("/api/games/1/uno")
         .set("Authorization", validToken());
+
+      // Assert
+      expect(response.status).toBe(400);
+    });
+  });
+
+  describe("POST /api/games/:id/challenge-uno", () => {
+    test("retorna 200 cuando el desafio es exitoso (roba 2 cartas)", async () => {
+      // Arrange
+      challengeUno.mockResolvedValue({
+        success: true,
+        data: { message: "Challenge successful", challenged: 2, penalty_cards: 2 },
+      });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/challenge-uno")
+        .set("Authorization", validToken())
+        .send({ challengedUserId: 2 });
+
+      // Assert
+      expect(challengeUno).toHaveBeenCalledWith("1", 1, 2);
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        message: "Challenge successful",
+        challenged: 2,
+        penalty_cards: 2,
+      });
+    });
+
+    test("retorna 400 cuando el jugador desafiado ya dijo UNO", async () => {
+      // Arrange
+      challengeUno.mockResolvedValue({
+        success: false,
+        statusCode: 400,
+        errors: ["El jugador ya dijo UNO."],
+      });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/challenge-uno")
+        .set("Authorization", validToken())
+        .send({ challengedUserId: 2 });
 
       // Assert
       expect(response.status).toBe(400);

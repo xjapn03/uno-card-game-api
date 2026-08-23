@@ -294,6 +294,28 @@ describe("turn.service", () => {
       expect(result.statusCode).toBe(403);
     });
 
+    test("retorna 409 cuando no hay cartas para robar (mazo y descarte insuficientes)", async () => {
+      // Arrange: mazo vacio y descarte con solo la carta superior (no reciclable)
+      getState.mockReturnValue(
+        buildState({
+          deck: [],
+          hands: {
+            1: [{ color: "blue", value: "7" }],
+            2: [{ color: "green", value: "3" }],
+          },
+          discardPile: [{ color: "red", value: "8" }],
+        })
+      );
+
+      // Act
+      const result = await drawCard(1, 1);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(409);
+      expect(result.errors).toContain("No hay cartas disponibles para robar.");
+    });
+
     test("recicla la pila de descarte como nuevo mazo cuando el mazo esta vacio", async () => {
       // Arrange: mazo vacio; descarte con 3 cartas (la ultima es la superior)
       getState.mockReturnValue(
