@@ -4,6 +4,7 @@ import { findUserById } from "../repositories/user.repository.js";
 import { findPlayerById } from "../repositories/player.repository.js";
 import { findLatestCardByGame } from "../repositories/card.repository.js";
 import { findScoresByGame } from "../repositories/score.repository.js";
+import { getState } from "../repositories/game-state.repository.js";
 
 // Capa de logica de negocio de consultas de estado del juego.
 // Son funciones de solo lectura que resuelven ids a nombres de usuario.
@@ -14,7 +15,45 @@ export const getGameStatus = async (gameId) => {
   const game = await findGameById(gameId);
   if (!game) return gameNotFound();
 
-  return { success: true, data: { game_id: game.id, state: game.status } };
+  // Req. 8: si la partida ya fue repartida (estado en memoria), el endpoint
+  // GET /state devuelve el estado completo PUBLICO: turno actual, direccion,
+  // conteo de cartas por jugador (NO las cartas ajenas: eso es Req. 9),
+  // carta superior, mazo restante, historial y ganador si termino.
+  const memory = getState(gameId);
+  if (!memory) {
+    return { success: true, data: { game_id: game.id, state: game.status } };
+  }
+
+  const currentPlayerId = memory.playersOrder[memory.currentIndex];
+  const currentUser = currentPlayerId ? await findUserById(currentPlayerId) : null;
+
+  const players = {};
+  for (const playerId of memory.playersOrder) {
+    const user = await findUserById(playerId);
+    if (!user) continue;
+    players[user.username] = {
+      cards: (memory.hands[playerId] || []).length,
+      uno_called: Boolean(memory.unoCalled[playerId]),
+    };
+  }
+
+  const winnerUser = memory.winnerId ? await findUserById(memory.winnerId) : null;
+
+  return {
+    success: true,
+    data: {
+      game_id: game.id,
+      state: game.status,
+      current_player: currentUser ? currentUser.username : null,
+      direction: memory.direction,
+      players,
+      top_card: memory.discardPile[memory.discardPile.length - 1] || null,
+      deck_remaining: memory.deck.length,
+      turn_history: memory.turnHistory,
+      winner: winnerUser ? winnerUser.username : null,
+      scores: memory.scores || null,
+    },
+  };
 };
 
 export const getPlayersInGame = async (gameId) => {
