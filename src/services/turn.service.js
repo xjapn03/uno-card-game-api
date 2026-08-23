@@ -37,6 +37,8 @@ const removeCardFromHand = (hand, card) => {
  *   - carta normal : avanza 1 en la direccion actual.
  *   - carta "skip" : avanza 2 (salta al jugador siguiente).
  *   - carta "reverse": invierte la direccion y avanza 1.
+ *   - cartas "draw2"/"wild4" (Gap 3): saltan al siguiente como un Skip; la
+ *     penalidad de robar cartas la aplica playCard antes de llamar a endTurn.
  *
  * La aritmetica usa modulo sobre playersOrder y suma n para manejar indices
  * negativos cuando la direccion es antihoraria:
@@ -51,7 +53,9 @@ export const endTurn = (state, playedCard = null) => {
   const n = state.playersOrder.length;
   if (n === 0) return { ...state };
 
-  const step = playedCard?.value === "skip" ? 2 : 1;
+  // Skip, Draw Two y Wild Draw Four hacen que el siguiente pierda el turno.
+  const SKIP_VALUES = new Set(["skip", "draw2", "wild4"]);
+  const step = SKIP_VALUES.has(playedCard?.value) ? 2 : 1;
   const direction = playedCard?.value === "reverse" ? -state.direction : state.direction;
   const nextIndex = (state.currentIndex + step * direction + n) % n;
 
@@ -132,9 +136,22 @@ export const playCard = async (gameId, userId, cardPlayed) => {
         });
       }
 
+      // Gap 3: Draw Two / Wild Draw Four -> el siguiente jugador roba la
+      // penalidad (applyDraw, DRY) y pierde su turno (endTurn lo salta).
+      const PENALTY_BY_CARD = { draw2: 2, wild4: 4 };
+      const penalty = PENALTY_BY_CARD[cardPlayed?.value];
+
+      let finalState = afterPlay;
+      if (penalty) {
+        const n = finalState.playersOrder.length;
+        const skippedIndex = (finalState.currentIndex + finalState.direction + n) % n;
+        const skippedId = finalState.playersOrder[skippedIndex];
+        finalState = applyDraw(finalState, skippedId, penalty).nextState;
+      }
+
       // Req. 6: el fin de turno lo calcula endTurn (pura), aplicando los
-      // efectos Skip/Reverse segun la carta jugada. Sin duplicar la logica.
-      saveState(gameId, endTurn(afterPlay, cardPlayed));
+      // efectos Skip/Reverse/Draw2/Wild4 segun la carta jugada.
+      saveState(gameId, endTurn(finalState, cardPlayed));
 
       return ok({ message: "Card played successfully" });
     }

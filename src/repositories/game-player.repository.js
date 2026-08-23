@@ -17,7 +17,12 @@ export const removePlayerFromGame = async (gameId, userId) => {
 };
 
 export const findPlayersByGame = async (gameId) => {
-  const participations = await GamePlayer.findAll({ where: { gameId } });
+  // Gap 5: orden por joinedAt ASC -> el orden de turno del reparto (Req. 1)
+  // coincide con el "jugador actual" de getCurrentPlayer (el que llego primero).
+  const participations = await GamePlayer.findAll({
+    where: { gameId },
+    order: [["joinedAt", "ASC"]],
+  });
   return R.map(toPlainObject, participations);
 };
 

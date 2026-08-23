@@ -78,8 +78,12 @@ describe("game-player.repository", () => {
       // Act
       const result = await findPlayersByGame(1);
 
-      // Assert
-      expect(GamePlayer.findAll).toHaveBeenCalledWith({ where: { gameId: 1 } });
+      // Assert: ordena por joinedAt ASC para que el turno del reparto (Req. 1)
+      // sea el orden de llegada, consistente con getCurrentPlayer.
+      expect(GamePlayer.findAll).toHaveBeenCalledWith({
+        where: { gameId: 1 },
+        order: [["joinedAt", "ASC"]],
+      });
       expect(result).toEqual([
         { id: 1, gameId: 1, userId: 2 },
         { id: 2, gameId: 1, userId: 3 },
