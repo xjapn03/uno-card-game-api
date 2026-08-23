@@ -142,6 +142,58 @@ const recycleDiscard = (discardPile) => {
 };
 
 /**
+ * Aplica robar `count` cartas del mazo. Reutilizada por drawCard (Req. 3) y
+ * por la penalidad de challengeUno (Req. 5) -> DRY, una sola implementacion.
+ * Recicla la pila de descarte como nuevo mazo si el mazo se agota.
+ *
+ * PURA: devuelve un estado NUEVO (con spread); no muta ni persiste.
+ * NO avanza el turno: eso lo decide quien llama (drawCard avanza,
+ * challengeUno no porque la penalidad no cambia el turno).
+ * @param {Object} state
+ * @param {number} userId
+ * @param {number} count
+ * @returns {{ nextState: Object, drawnCards: Array }}
+ */
+export const applyDraw = (state, userId, count) => {
+  let deck = state.deck;
+  let discardPile = state.discardPile;
+  const drawnCards = [];
+
+  for (let i = 0; i < count; i += 1) {
+    if (deck.length === 0) {
+      const [recycled, newDiscard] = recycleDiscard(discardPile);
+      deck = recycled;
+      discardPile = newDiscard;
+    }
+    if (deck.length === 0) break; // no quedan cartas para robar
+    const [card, ...rest] = deck;
+    drawnCards.push(card);
+    deck = rest;
+  }
+
+  return {
+    drawnCards,
+    nextState: {
+      ...state,
+      deck,
+      discardPile,
+      hands: { ...state.hands, [userId]: [...(state.hands[userId] || []), ...drawnCards] },
+      // Req. 4: al robar la mano crece -> resetea la declaracion de UNO.
+      unoCalled: { ...state.unoCalled, [userId]: false },
+      turnHistory: [
+        ...state.turnHistory,
+        ...drawnCards.map((card) => ({
+          type: "draw",
+          userId,
+          card,
+          at: new Date().toISOString(),
+        })),
+      ],
+    },
+  };
+};
+
+/**
  * Roba una carta del mazo (Req. 3). Solo permitido cuando el jugador en turno
  * NO tiene ninguna carta jugable (verificado con el generador). Al robar,
  * la carta entra a la mano y el turno avanza.
@@ -176,34 +228,18 @@ export const drawCard = async (gameId, userId) => {
         : ok(state);
     },
     (state) => {
-      // paso 4: obtener mazo disponible; si se agoto, reciclar el descarte.
-      const [deck, discardPile] =
-        state.deck.length === 0 ? recycleDiscard(state.discardPile) : [state.deck, state.discardPile];
+      // paso 4: robar una carta (applyDraw recicla el descarte si el mazo se agoto).
+      const { nextState, drawnCards } = applyDraw(state, userId, 1);
 
-      return deck.length > 0
-        ? ok({ state, deck, discardPile })
-        : fail(409, ["No hay cartas disponibles para robar."]);
-    },
-    ({ state, deck, discardPile }) => {
-      // paso 5: robar la primera carta, agregarla a la mano y avanzar turno.
-      const [drawnCard, ...restDeck] = deck;
-      const nextIndex = (state.currentIndex + 1) % state.playersOrder.length;
+      if (drawnCards.length === 0) {
+        return fail(409, ["No hay cartas disponibles para robar."]);
+      }
 
-      saveState(gameId, {
-        ...state,
-        deck: restDeck,
-        discardPile,
-        hands: { ...state.hands, [userId]: [...(state.hands[userId] || []), drawnCard] },
-        // Req. 4: al robar la mano crece -> resetea la declaracion de UNO.
-        unoCalled: { ...state.unoCalled, [userId]: false },
-        turnHistory: [
-          ...state.turnHistory,
-          { type: "draw", userId, card: drawnCard, at: new Date().toISOString() },
-        ],
-        currentIndex: nextIndex,
-      });
+      // Solo el robo VOLUNTARIO avanza el turno (la penalidad de Req. 5 no).
+      const nextIndex = (nextState.currentIndex + 1) % nextState.playersOrder.length;
+      saveState(gameId, { ...nextState, currentIndex: nextIndex });
 
-      return ok({ message: "Card drawn successfully", card: drawnCard });
+      return ok({ message: "Card drawn successfully", card: drawnCards[0] });
     }
   );
 
