@@ -10,6 +10,7 @@
 
 import { getState, saveState } from "../repositories/game-state.repository.js";
 import { isCardPlayable } from "../validators/card-play.validator.js";
+import { shuffleDeck } from "./deck.service.js";
 import { Either } from "../monads/either.monad.js";
 import { ok, fail, toContract } from "../monads/result.js";
 
@@ -88,6 +89,116 @@ export const playCard = async (gameId, userId, cardPlayed) => {
       });
 
       return ok({ message: "Card played successfully" });
+    }
+  );
+
+  return toContract(result);
+};
+
+/**
+ * GENERADOR (Req. 3): recorre la mano y va "entregando" (yield) una a una las
+ * cartas jugables contra la carta superior.
+ *
+ * POR QUE UN GENERADOR (justificacion para la sustentacion):
+ *   Es perezoso: si solo nos interesa SABER si hay alguna carta jugable
+ *   (hasPlayableCard), detenemos la iteracion en el PRIMER yield con .next()
+ *   y no recorremos el resto de la mano. Con un .filter normal recorreriamos
+ *   todo el array aunque la primera carta ya fuera valida.
+ * @param {Array<{color,value}>} hand
+ * @param {{color,value}|null} topCard
+ */
+export function* findPlayableCards(hand, topCard) {
+  for (const card of hand) {
+    if (isCardPlayable(card, topCard)) {
+      yield card;
+    }
+  }
+}
+
+/**
+ * Devuelve true si la mano tiene al menos una carta jugable.
+ * Usa el generador de forma perezosa: .next().done es false apenas encuentra
+ * la primera coincidencia (no recorre toda la mano si no hace falta).
+ * @param {Array<{color,value}>} hand
+ * @param {{color,value}|null} topCard
+ */
+export const hasPlayableCard = (hand, topCard) =>
+  !findPlayableCards(hand, topCard).next().done;
+
+/**
+ * Si el mazo esta vacio, recicla la pila de descarte como nuevo mazo:
+ * todas las cartas EXCEPTO la superior se devuelven mezcladas (Fisher-Yates)
+ * como mazo; la superior se conserva como carta de referencia del descarte.
+ * @param {Array<{color,value}>} discardPile
+ * @returns {[Array, Array]} [nuevoMazo, nuevoDescarte]
+ */
+const recycleDiscard = (discardPile) => {
+  if (discardPile.length <= 1) return [[], discardPile];
+  const topCard = discardPile[discardPile.length - 1];
+  return [shuffleDeck(discardPile.slice(0, -1)), [topCard]];
+};
+
+/**
+ * Roba una carta del mazo (Req. 3). Solo permitido cuando el jugador en turno
+ * NO tiene ninguna carta jugable (verificado con el generador). Al robar,
+ * la carta entra a la mano y el turno avanza.
+ * Validaciones en orden (cortocircuitan ante el primer fallo):
+ *   1. 409 - existe una partida repartida.
+ *   2. 403 - es el turno del jugador.
+ *   3. 409 - el jugador NO debe tener cartas jugables (no se puede forzar robo).
+ *   4. 409 - hay cartas disponibles (reciclando el descarte si el mazo se agoto).
+ * @param {number|string} gameId
+ * @param {number} userId
+ */
+export const drawCard = async (gameId, userId) => {
+  const result = await Either.pipe(
+    ok(gameId),
+    (id) => {
+      const state = getState(id);
+      return state
+        ? ok(state)
+        : fail(409, ["Aun no se ha repartido el mazo de este juego."]);
+    },
+    (state) => {
+      const currentPlayer = state.playersOrder[state.currentIndex];
+      return currentPlayer === userId
+        ? ok(state)
+        : fail(403, ["No es tu turno."]);
+    },
+    (state) => {
+      const hand = state.hands[userId] || [];
+      const topCard = state.discardPile[state.discardPile.length - 1] || null;
+      return hasPlayableCard(hand, topCard)
+        ? fail(409, ["Debes jugar una carta jugable en lugar de robar."])
+        : ok(state);
+    },
+    (state) => {
+      // paso 4: obtener mazo disponible; si se agoto, reciclar el descarte.
+      const [deck, discardPile] =
+        state.deck.length === 0 ? recycleDiscard(state.discardPile) : [state.deck, state.discardPile];
+
+      return deck.length > 0
+        ? ok({ state, deck, discardPile })
+        : fail(409, ["No hay cartas disponibles para robar."]);
+    },
+    ({ state, deck, discardPile }) => {
+      // paso 5: robar la primera carta, agregarla a la mano y avanzar turno.
+      const [drawnCard, ...restDeck] = deck;
+      const nextIndex = (state.currentIndex + 1) % state.playersOrder.length;
+
+      saveState(gameId, {
+        ...state,
+        deck: restDeck,
+        discardPile,
+        hands: { ...state.hands, [userId]: [...(state.hands[userId] || []), drawnCard] },
+        turnHistory: [
+          ...state.turnHistory,
+          { type: "draw", userId, card: drawnCard, at: new Date().toISOString() },
+        ],
+        currentIndex: nextIndex,
+      });
+
+      return ok({ message: "Card drawn successfully", card: drawnCard });
     }
   );
 
