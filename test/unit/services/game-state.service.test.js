@@ -378,6 +378,41 @@ describe("game-state.service", () => {
       expect(result).toEqual({ success: true, data: { game_id: 2, scores: {} } });
     });
 
+    test("con partida finalizada en memoria devuelve el puntaje del ganador (Req. 11)", async () => {
+      // Arrange: el estado en memoria tiene winnerId y scores (alice gano con 57)
+      findGameById.mockResolvedValue({ id: 2, status: "finished" });
+      getState.mockReturnValue({
+        playersOrder: [1, 2, 3],
+        currentIndex: 1,
+        direction: 1,
+        winnerId: 1,
+        scores: 57,
+      });
+      findUserById.mockResolvedValue({ id: 1, username: "alice" });
+
+      // Act
+      const result = await getGameScores(2);
+
+      // Assert: usa la fuente de verdad en memoria, no la BD historica
+      expect(findScoresByGame).not.toHaveBeenCalled();
+      expect(result).toEqual({ success: true, data: { game_id: 2, scores: { alice: 57 } } });
+    });
+
+    test("con partida en memoria NO finalizada usa la BD historica (sin romper el contrato)", async () => {
+      // Arrange: hay estado en memoria (partida en curso) pero sin winner/scores
+      findGameById.mockResolvedValue({ id: 2, status: "active" });
+      getState.mockReturnValue({ playersOrder: [1, 2], currentIndex: 0, direction: 1, discardPile: [] });
+      findScoresByGame.mockResolvedValue([{ id: 1, playerId: 1, gameId: 2, score: 120 }]);
+      findPlayerById.mockResolvedValue({ id: 1, userId: 1 });
+      findUserById.mockResolvedValue({ id: 1, username: "alice" });
+
+      // Act
+      const result = await getGameScores(2);
+
+      // Assert
+      expect(result).toEqual({ success: true, data: { game_id: 2, scores: { alice: 120 } } });
+    });
+
     test("retorna 404 cuando el juego no existe", async () => {
       // Arrange
       findGameById.mockResolvedValue(null);

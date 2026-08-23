@@ -132,6 +132,15 @@ export const getGameScores = async (gameId) => {
   const game = await findGameById(gameId);
   if (!game) return gameNotFound();
 
+  // Req. 11: si la partida TERMINO en memoria, la fuente de verdad es el estado
+  // (winnerId + scores), igual que /state. Si no, cae a la BD historica.
+  const memory = getState(gameId);
+  if (memory && memory.winnerId !== undefined && memory.scores !== undefined) {
+    const winner = await findUserById(memory.winnerId);
+    const key = winner ? winner.username : `player-${memory.winnerId}`;
+    return { success: true, data: { game_id: game.id, scores: { [key]: memory.scores } } };
+  }
+
   const scores = await findScoresByGame(gameId);
   const scoresByPlayer = {};
 
