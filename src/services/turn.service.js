@@ -8,7 +8,7 @@
 // El avance de turno actual es secuencial simple ((index+1) % n). Req. 6
 // extiende este comportamiento con las cartas Skip/Reverse.
 
-import { getState, saveState } from "../repositories/game-state.repository.js";
+import { getState, saveState, appendToHistory } from "../repositories/game-state.repository.js";
 import { isCardPlayable } from "../validators/card-play.validator.js";
 import { shuffleDeck } from "./deck.service.js";
 import { checkAndFinishGame } from "./game-status.service.js";
@@ -117,10 +117,13 @@ export const playCard = async (gameId, userId, cardPlayed) => {
         // Req. 4: al jugar, la mano cambia -> la declaracion de UNO se resetea
         // (vuelve a aplicarse solo si la mano queda en 1 carta).
         unoCalled: { ...state.unoCalled, [userId]: false },
-        turnHistory: [
-          ...state.turnHistory,
-          { type: "play", userId, card: cardPlayed, at: new Date().toISOString() },
-        ],
+        // Req. 10: historial inmutable (appendToHistory, DRY).
+        turnHistory: appendToHistory(state.turnHistory, {
+          type: "play",
+          userId,
+          card: cardPlayed,
+          at: new Date().toISOString(),
+        }),
       };
 
       // Req. 7: si el jugador se quedo sin cartas, la partida TERMINA aqui.
@@ -242,15 +245,12 @@ export const applyDraw = (state, userId, count) => {
       hands: { ...state.hands, [userId]: [...(state.hands[userId] || []), ...drawnCards] },
       // Req. 4: al robar la mano crece -> resetea la declaracion de UNO.
       unoCalled: { ...state.unoCalled, [userId]: false },
-      turnHistory: [
-        ...state.turnHistory,
-        ...drawnCards.map((card) => ({
-          type: "draw",
-          userId,
-          card,
-          at: new Date().toISOString(),
-        })),
-      ],
+      // Req. 10: historial inmutable (una entrada por carta robada).
+      turnHistory: drawnCards.reduce(
+        (acc, card) =>
+          appendToHistory(acc, { type: "draw", userId, card, at: new Date().toISOString() }),
+        state.turnHistory
+      ),
     },
   };
 };

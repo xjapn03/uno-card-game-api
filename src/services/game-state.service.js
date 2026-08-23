@@ -178,3 +178,25 @@ export const getPlayerHand = async (gameId, userId) => {
 
   return { success: true, data: { game_id: game.id, user_id: userId, count: hand.length, hand } };
 };
+
+/**
+ * Req. 10: devuelve el historial de movimientos de la partida en memoria.
+ * Cada accion (jugar, robar, decir UNO, desafiar) agrega una entrada al
+ * historial del estado; aqui se expone en orden cronologico.
+ * @param {number|string} gameId
+ */
+export const getGameHistory = async (gameId) => {
+  const game = await findGameById(gameId);
+  if (!game) return gameNotFound();
+
+  const state = getState(gameId);
+  if (!state) {
+    return {
+      success: false,
+      statusCode: 409,
+      errors: ["Aun no se ha repartido el mazo de este juego."],
+    };
+  }
+
+  return { success: true, data: { game_id: game.id, turn_history: state.turnHistory || [] } };
+};

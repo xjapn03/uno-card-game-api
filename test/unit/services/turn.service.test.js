@@ -8,6 +8,9 @@ import { jest } from "@jest/globals";
 jest.unstable_mockModule("../../../src/repositories/game-state.repository.js", () => ({
   getState: jest.fn(),
   saveState: jest.fn(),
+  // appendToHistory se mockea con su implementacion real (push inmutable)
+  // para que los services que la usan sigan componiendo el historial.
+  appendToHistory: (history, entry) => [...history, entry],
 }));
 
 jest.unstable_mockModule("../../../src/repositories/game.repository.js", () => ({
