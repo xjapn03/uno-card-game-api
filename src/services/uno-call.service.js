@@ -11,7 +11,7 @@
 //   dijo UNO, cortamos en el primer yield con .next() sin recorrer el resto.
 //   Con un .filter se recorrerian todos los jugadores siempre.
 
-import { getState, saveState } from "../repositories/game-state.repository.js";
+import { getState, saveState, appendToHistory } from "../repositories/game-state.repository.js";
 import { validateUnoChallenge } from "../validators/uno-call.validator.js";
 import { applyDraw } from "./turn.service.js";
 import { Either } from "../monads/either.monad.js";
@@ -114,16 +114,14 @@ export const challengeUno = async (gameId, challengerId, challengedUserId) => {
 
       saveState(gameId, {
         ...nextState,
-        turnHistory: [
-          ...nextState.turnHistory,
-          {
-            type: "challenge",
-            challengerId,
-            challengedUserId,
-            cards: drawnCards,
-            at: new Date().toISOString(),
-          },
-        ],
+        // Req. 10: historial inmutable (appendToHistory, DRY).
+        turnHistory: appendToHistory(nextState.turnHistory, {
+          type: "challenge",
+          challengerId,
+          challengedUserId,
+          cards: drawnCards,
+          at: new Date().toISOString(),
+        }),
       });
 
       return ok({
