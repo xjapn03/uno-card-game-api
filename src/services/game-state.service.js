@@ -124,3 +124,35 @@ export const getGameScores = async (gameId) => {
 
   return { success: true, data: { game_id: game.id, scores: scoresByPlayer } };
 };
+
+/**
+ * Req. 9: devuelve la mano del JUGADOR AUTENTICADO (req.user.userId).
+ * Regla de autorizacion: nunca se acepta un "player" del cliente; el service
+ * solo conoce el userId del token. Asi no se pueden ver manos ajenas.
+ * @param {number|string} gameId
+ * @param {number} userId - del token (req.user.userId).
+ */
+export const getPlayerHand = async (gameId, userId) => {
+  const game = await findGameById(gameId);
+  if (!game) return gameNotFound();
+
+  const state = getState(gameId);
+  if (!state) {
+    return {
+      success: false,
+      statusCode: 409,
+      errors: ["Aun no se ha repartido el mazo de este juego."],
+    };
+  }
+
+  const hand = state.hands[userId];
+  if (!hand) {
+    return {
+      success: false,
+      statusCode: 404,
+      errors: ["El jugador no participa en este juego."],
+    };
+  }
+
+  return { success: true, data: { game_id: game.id, user_id: userId, count: hand.length, hand } };
+};
