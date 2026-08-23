@@ -313,15 +313,21 @@ automáticamente al final de `playCard`. `checkAndFinishGame` en
 
 | Metodo | Ruta | Descripcion | Status |
 |---|---|---|---|
-| `GET` | `/games/:id/state` | Estado del juego (`waiting`/`active`/`finished`) | 200 / 404 |
+| `GET` | `/games/:id/state` | Estado del juego; si hay partida en memoria (Req. 8) incluye turno, direccion, conteo de cartas, top card, historial y ganador | 200 / 404 |
 | `GET` | `/games/:id/players` | Lista de jugadores del juego | 200 / 404 |
 | `GET` | `/games/:id/current-player` | Jugador actual (el que se unio primero) | 200 / 404 |
-| `GET` | `/games/:id/top-card` | Carta superior de la pila de descartes | 200 / 404 |
+| `GET` | `/games/:id/top-card` | Carta superior de la pila de descartes (tabla historica) | 200 / 404 |
 | `GET` | `/games/:id/scores` | Puntuaciones agrupadas por username | 200 / 404 |
 
 Los endpoints de Game State resuelven IDs a nombres de usuario: la DB guarda
 `playerId`, la API devuelve `"alice": 120`. Esta traduccion ocurre en
 `game-state.service.js`.
+
+`GET /games/:id/state` (Req. 8): cuando la partida ya fue repartida, extiende la
+respuesta con el estado publico de la partida en memoria — `current_player`,
+`direction` (1 horario / -1 antihorario), `players` con **conteo** de cartas y
+`uno_called` (nunca las cartas ajenas, eso es Req. 9), `top_card`, `deck_remaining`,
+`turn_history`, y `winner`/`scores` si termino.
 
 ### Cards — `/api/cards`
 
@@ -537,8 +543,8 @@ frontends o llamadas entre backends, no para testear el propio servidor.
 
 ```bash
 npm test -- --coverage
-# 408 tests en 30 suites
-# Coverage: 98.06% statements
+# 410 tests en 30 suites
+# Coverage: 98.11% statements
 ```
 
 Jest genera `coverage/lcov.info`, consumido por **SonarCloud** en el pipeline de CI.

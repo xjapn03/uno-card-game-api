@@ -24,12 +24,17 @@ jest.unstable_mockModule("../../../src/repositories/score.repository.js", () => 
   findScoresByGame: jest.fn(),
 }));
 
+jest.unstable_mockModule("../../../src/repositories/game-state.repository.js", () => ({
+  getState: jest.fn(),
+}));
+
 const { findGameById } = await import("../../../src/repositories/game.repository.js");
 const { findPlayersByGame } = await import("../../../src/repositories/game-player.repository.js");
 const { findUserById } = await import("../../../src/repositories/user.repository.js");
 const { findPlayerById } = await import("../../../src/repositories/player.repository.js");
 const { findLatestCardByGame } = await import("../../../src/repositories/card.repository.js");
 const { findScoresByGame } = await import("../../../src/repositories/score.repository.js");
+const { getState } = await import("../../../src/repositories/game-state.repository.js");
 
 const {
   getGameStatus,
@@ -67,6 +72,81 @@ describe("game-state.service", () => {
       // Assert
       expect(result.success).toBe(false);
       expect(result.statusCode).toBe(404);
+    });
+  });
+
+  describe("getGameStatus (con partida en memoria - Req. 8)", () => {
+    test("retorna el estado completo publico de la partida en memoria", async () => {
+      // Arrange: hay una partida repartida (estado en memoria)
+      findGameById.mockResolvedValue({ id: 2, status: "active" });
+      getState.mockReturnValue({
+        deck: Array.from({ length: 86 }, () => ({ color: "red", value: "1" })),
+        hands: {
+          1: Array.from({ length: 7 }, () => ({ color: "red", value: "1" })),
+          2: [{ color: "blue", value: "7" }],
+          3: [{ color: "green", value: "3" }],
+        },
+        playersOrder: [1, 2, 3],
+        discardPile: [{ color: "yellow", value: "5" }],
+        turnHistory: [{ type: "deal", at: "2026-08-22T00:00:00Z" }],
+        unoCalled: { 2: true },
+        currentIndex: 0,
+        direction: 1,
+      });
+      findUserById.mockImplementation(async (id) =>
+        ({ 1: { username: "alice" }, 2: { username: "bob" }, 3: { username: "carlos" } })[id]
+      );
+
+      // Act
+      const result = await getGameStatus(2);
+
+      // Assert: expone conteos de manos (no las cartas ajenas), top card,
+      // turno actual, direccion, mazo restante e historial.
+      expect(result.success).toBe(true);
+      expect(result.data).toEqual({
+        game_id: 2,
+        state: "active",
+        current_player: "alice",
+        direction: 1,
+        players: {
+          alice: { cards: 7, uno_called: false },
+          bob: { cards: 1, uno_called: true },
+          carlos: { cards: 1, uno_called: false },
+        },
+        top_card: { color: "yellow", value: "5" },
+        deck_remaining: 86,
+        turn_history: [{ type: "deal", at: "2026-08-22T00:00:00Z" }],
+        winner: null,
+        scores: null,
+      });
+    });
+
+    test("incluye ganador y puntajes cuando la partida termino", async () => {
+      // Arrange: partida finalizada con ganador alice (57 puntos)
+      findGameById.mockResolvedValue({ id: 2, status: "finished" });
+      getState.mockReturnValue({
+        deck: [],
+        hands: { 1: [], 2: [{ color: "blue", value: "7" }], 3: [{ color: "wild", value: "wild4" }] },
+        playersOrder: [1, 2, 3],
+        discardPile: [{ color: "red", value: "5" }],
+        turnHistory: [],
+        unoCalled: {},
+        currentIndex: 1,
+        direction: -1,
+        winnerId: 1,
+        scores: 57,
+      });
+      findUserById.mockImplementation(async (id) =>
+        ({ 1: { username: "alice" }, 2: { username: "bob" }, 3: { username: "carlos" } })[id]
+      );
+
+      // Act
+      const result = await getGameStatus(2);
+
+      // Assert
+      expect(result.data.state).toBe("finished");
+      expect(result.data.winner).toBe("alice");
+      expect(result.data.scores).toBe(57);
     });
   });
 
