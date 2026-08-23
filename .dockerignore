@@ -15,3 +15,6 @@ dist
 # Documentacion y pruebas (no van a la imagen); docs/seed.sql SI va (seed runtime)
 test
 *.md
+
+# Infraestructura de observabilidad (solo se monta por volumen, no a la imagen)
+infra

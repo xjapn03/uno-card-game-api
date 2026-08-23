@@ -65,5 +65,51 @@ services:
       start_period: 25s
       retries: 3
 
+  # --- Observabilidad: Grafana Loki + Promtail + Grafana ------------------
+  # Flujo de logs: uno-api (stdout JSON) -> promtail (lee docker.sock) -> loki
+  # -> grafana (UI en http://localhost:3001, admin/admin).
+
+  loki:
+    image: grafana/loki:2.9.10
+    container_name: uno-loki
+    restart: unless-stopped
+    depends_on: []
+    ports:
+      - "3100:3100" # API de Loki (para consultas/curl)
+    volumes:
+      - ./infra/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki-data:/loki
+    command: -config.file=/etc/loki/local-config.yaml
+
+  promtail:
+    image: grafana/promtail:2.9.10
+    container_name: uno-promtail
+    restart: unless-stopped
+    depends_on:
+      - loki
+    volumes:
+      - ./infra/promtail-config.yml:/etc/promtail/config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock # lee los logs de los contenedores
+    command: -config.file=/etc/promtail/config.yml
+
+  grafana:
+    image: grafana/grafana:10.4.5
+    container_name: uno-grafana
+    restart: unless-stopped
+    depends_on:
+      - loki
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      # Datasource y dashboards provisionados desde ./infra/grafana
+      GF_PATHS_PROVISIONING: /etc/grafana/provisioning
+    ports:
+      - "3001:3000" # UI de Grafana (3000 del host lo ocupa la API)
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+
 volumes:
-  pgdata:   # persiste PostgreSQL entre reinicios
+  pgdata:         # persiste PostgreSQL entre reinicios
+  loki-data:      # persiste los logs indexados en Loki
+  grafana-data:   # persiste usuarios/paneles de Grafana

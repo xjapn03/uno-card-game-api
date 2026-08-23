@@ -133,9 +133,8 @@ INSERT INTO "cards" ("id", "color", "value", "gameId", "createdAt", "updatedAt")
   (7, 'wild',   'Wild', 2, NOW(), NOW()),
   (8, 'green',  '+2',  2, NOW(), NOW());
 
--- Scores del juego 2 --------------------------------------------------------------
-INSERT INTO "scores" ("id", "playerId", "gameId", "score", "timestamp") VALUES
-  (1, 1, 2, 120, NOW());
+-- NOTA: no se siembran scores del juego 2 a proposito: asi GET /api/games/2/scores
+-- arranca vacio y solo acumula lo ganado en la partida UNO (Req. 11).
 
 -- Sincronizar las secuencias con los IDs insertados -------------------------------
 -- Los INSERT con IDs explicitos no avanzan las secuencias; sin esto, el proximo

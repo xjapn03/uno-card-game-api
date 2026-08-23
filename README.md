@@ -638,42 +638,66 @@ Winston genera **logs JSON estructurados** (una linea parseable por evento) a co
 Winston (mismo flujo). El error handler registra con `logger.error` y responde el
 status via `errorStatus` (SRP: registrar != decidir status).
 
-**Opciones de monitoreo** (mejor escala, documentadas para el capstone):
+### Stack de observabilidad: Grafana Loki + Promtail + Grafana
 
-| Opcion | Que te da | Implementacion |
-|---|---|---|
-| `docker logs -f uno-api` | Logs en vivo de la API (consola) | Ya activo |
-| JSON estructurado + rotacion | Parseable por cualquier agregador | Ya activo |
-| **Grafana Loki + Promtail** | Dashboard de logs con busqueda | Promtail envia los JSON a Loki (no incluido) |
-| **ELK (Filebeat/Logstash/ES/Kibana)** | Stack completo de logs | Filebeat envia a Logstash (no incluido) |
-| **Prometheus + `prom-client`** | Metricas (RPS, latencia, conteo de errores) | Requiere agregar `prom-client` y un endpoint `/metrics` |
-| **Sentry** | Trazado de errores con contexto | `@sentry/node` (no incluido) |
+El `docker-compose.yml` incluye 3 servicios extra que llevan los logs de la API a
+**Grafana** con **Loki** como almacen y **Promtail** como recolector:
 
-Para el capstone, lo recomendado es `docker logs` + el `/health` (ya expuesto) y,
-si se quiere profundizar, Promtail+Loki o `prom-client`/metrics.
+```
+uno-api (stdout JSON) --docker.sock--> promtail --> loki --> grafana (:3001)
+```
+
+- **Promtail** descubre el contenedor `uno-api` (via `/var/run/docker.sock`), parsea
+  cada linea JSON (`level`, `message`, `timestamp`, `statusCode`) y etiqueta por
+  `container` y `level`.
+- **Loki** guarda los logs indexados (volumen `loki-data`, puerto `3100`).
+- **Grafana** (http://localhost:3001, admin/admin) trae un **datasource Loki
+  provisionado** y un **dashboard "UNO API Logs"** (logs generales, solo errores y
+  volumen por nivel).
+
+Consultas utiles en Grafana **Explore** (o API):
+
+```logql
+{container="uno-api"}                     # todos los logs
+{container="uno-api", level="error"}      # solo errores
+{container="uno-api", level="info"} |="games"   # logs de info que mencionan "games"
+```
+
+Opciones opcionales no implementadas: Prometheus + `prom-client` (metricas `/metrics`)
+y Sentry (trazado de errores).
 
 ---
 
 ## Docker
 
 El repositorio incluye un `Dockerfile` optimizado (multi-stage, usuario no-root,
-`npm ci --omit=dev`, HEALTHCHECK) y un `docker-compose.yml` que levanta **API +
-PostgreSQL** listos para usar con seed de datos.
+`npm ci --omit=dev`, HEALTHCHECK) y un `docker-compose.yml` que levanta el **stack
+completo**: API + PostgreSQL + Grafana Loki/Promtail/Grafana.
 
 ```bash
-docker compose up --build        # construye y levanta db + api
+docker compose up --build        # construye y levanta db + api + loki + promtail + grafana
 docker compose logs -f api       # logs JSON (winston) en vivo
 curl http://localhost:3000/health
+# Grafana (logs): http://localhost:3001  (admin / admin)
 
-# Detener (conserva el volumen de PostgreSQL)
+# Detener (conserva los volumenes: pgdata, loki-data, grafana-data)
 docker compose down
 ```
 
-- La API queda en `http://localhost:3000` (HTTP + WebSocket).
-- PostgreSQL queda en el host `localhost:5433` (el 5432 se deja libre por si hay un
-  Postgres local; el contenedor lo usa internamente en 5432).
-- `DB_SEED=true` por defecto: siembra alice/bob/carlos y los juegos 1/2 al arrancar.
+| Servicio | URL (host) | Descripcion |
+|---|---|---|
+| API (HTTP + WebSocket) | `http://localhost:3000` | La app |
+| PostgreSQL | host `localhost:5433` | BD (el 5432 se deja libre por si hay Postgres local) |
+| Grafana | `http://localhost:3001` | UI de logs (Loki) |
+| Loki | `http://localhost:3100` | API de logs |
+
+- `DB_SEED=true` por defecto: siembra alice/bob/carlos y los juegos 1/2 al arrancar
+  (game 2 **sin scores**: los puntajes arrancan vacios para la partida UNO).
 - Para produccion: `NODE_ENV=production DB_SEED=false docker compose up -d`.
+- Los configs de observabilidad viven en `infra/` (loki/promtail/grafana provisioning).
+
+> Guia paso a paso de como probar todo manualmente: ver
+> `S:\JalaU\Programming llll\Guia-Pruebas-Manuales-UNO-Capstone.md`.
 
 ---
 
