@@ -19,12 +19,14 @@ const states = new Map();
 
 /** Guarda (o sobrescribe) el estado de un juego. */
 export const saveState = (gameId, state) => {
-  states.set(gameId, state);
+  // Normaliza la clave a string: HTTP pasa "2" y socket.io puede pasar el
+  // numero 2; sin normalizar serian claves distintas en el Map (bug Req. 12).
+  states.set(String(gameId), state);
   return state;
 };
 
 /** Devuelve el estado de un juego, o null si aun no existe. */
-export const getState = (gameId) => states.get(gameId) || null;
+export const getState = (gameId) => states.get(String(gameId)) || null;
 
 /**
  * Req. 10: agrega una entrada al historial de movimientos.
