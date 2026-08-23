@@ -42,6 +42,7 @@ const {
   getCurrentPlayer,
   getTopCard,
   getGameScores,
+  getPlayerHand,
 } = await import("../../../src/services/game-state.service.js");
 
 describe("game-state.service", () => {
@@ -341,6 +342,89 @@ describe("game-state.service", () => {
 
       // Act
       const result = await getGameScores(99);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(404);
+    });
+  });
+
+  describe("getPlayerHand (Req. 9 - solo la mano del autenticado)", () => {
+    test("retorna la mano del jugador autenticado", async () => {
+      // Arrange: partida repartida con la mano del jugador 2
+      findGameById.mockResolvedValue({ id: 2, status: "active" });
+      getState.mockReturnValue({
+        deck: [],
+        hands: {
+          1: [{ color: "red", value: "5" }],
+          2: [{ color: "blue", value: "7" }, { color: "green", value: "3" }],
+        },
+        playersOrder: [1, 2],
+        discardPile: [{ color: "yellow", value: "1" }],
+        turnHistory: [],
+        unoCalled: {},
+        currentIndex: 0,
+        direction: 1,
+      });
+
+      // Act
+      const result = await getPlayerHand(2, 2);
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(result.data).toEqual({
+        game_id: 2,
+        user_id: 2,
+        count: 2,
+        hand: [
+          { color: "blue", value: "7" },
+          { color: "green", value: "3" },
+        ],
+      });
+    });
+
+    test("retorna 409 cuando el juego no tiene una partida repartida", async () => {
+      // Arrange
+      findGameById.mockResolvedValue({ id: 2, status: "active" });
+      getState.mockReturnValue(null);
+
+      // Act
+      const result = await getPlayerHand(2, 1);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(409);
+    });
+
+    test("retorna 404 cuando el jugador no participa en el juego", async () => {
+      // Arrange: jugador 99 no esta en la partida
+      findGameById.mockResolvedValue({ id: 2, status: "active" });
+      getState.mockReturnValue({
+        deck: [],
+        hands: { 1: [{ color: "red", value: "5" }], 2: [{ color: "blue", value: "7" }] },
+        playersOrder: [1, 2],
+        discardPile: [{ color: "yellow", value: "1" }],
+        turnHistory: [],
+        unoCalled: {},
+        currentIndex: 0,
+        direction: 1,
+      });
+
+      // Act
+      const result = await getPlayerHand(2, 99);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(404);
+      expect(result.errors).toContain("El jugador no participa en este juego.");
+    });
+
+    test("retorna 404 cuando el juego no existe", async () => {
+      // Arrange
+      findGameById.mockResolvedValue(null);
+
+      // Act
+      const result = await getPlayerHand(99, 1);
 
       // Assert
       expect(result.success).toBe(false);

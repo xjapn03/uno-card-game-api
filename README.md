@@ -318,6 +318,7 @@ automáticamente al final de `playCard`. `checkAndFinishGame` en
 | `GET` | `/games/:id/current-player` | Jugador actual (el que se unio primero) | 200 / 404 |
 | `GET` | `/games/:id/top-card` | Carta superior de la pila de descartes (tabla historica) | 200 / 404 |
 | `GET` | `/games/:id/scores` | Puntuaciones agrupadas por username | 200 / 404 |
+| `GET` | `/games/:id/hand` | Mano del usuario autenticado 🔒 (Req. 9) | 200 / 401 / 404 / 409 |
 
 Los endpoints de Game State resuelven IDs a nombres de usuario: la DB guarda
 `playerId`, la API devuelve `"alice": 120`. Esta traduccion ocurre en
@@ -328,6 +329,11 @@ respuesta con el estado publico de la partida en memoria — `current_player`,
 `direction` (1 horario / -1 antihorario), `players` con **conteo** de cartas y
 `uno_called` (nunca las cartas ajenas, eso es Req. 9), `top_card`, `deck_remaining`,
 `turn_history`, y `winner`/`scores` si termino.
+
+`GET /games/:id/hand` (Req. 9): devuelve la mano (cartas reales) del usuario
+autenticado. **Regla de autorización:** el service usa siempre `req.user.userId` del
+token — nunca acepta un `player` del cliente —, así que es imposible ver manos ajenas.
+409 si la partida no está repartida, 404 si el usuario no participa.
 
 ### Cards — `/api/cards`
 
@@ -543,8 +549,8 @@ frontends o llamadas entre backends, no para testear el propio servidor.
 
 ```bash
 npm test -- --coverage
-# 410 tests en 30 suites
-# Coverage: 98.11% statements
+# 417 tests en 30 suites
+# Coverage: 98.04% statements
 ```
 
 Jest genera `coverage/lcov.info`, consumido por **SonarCloud** en el pipeline de CI.

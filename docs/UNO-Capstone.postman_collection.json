@@ -233,6 +233,14 @@
             "method": "GET",
             "url": { "raw": "{{baseUrl}}/api/games/2/scores", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "scores"] }
           }
+        },
+        {
+          "name": "Get My Hand (Req 9)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/games/2/hand", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "hand"] }
+          }
         }
       ]
     },
