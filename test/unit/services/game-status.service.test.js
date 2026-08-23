@@ -1,0 +1,154 @@
+import { jest } from "@jest/globals";
+
+// MOCKEO ESM (patron del proyecto): el service depende del CONTRATO de los
+// repositorios (game, player, score, game-state), no de su implementacion.
+jest.unstable_mockModule("../../../src/repositories/game.repository.js", () => ({
+  updateGameById: jest.fn(),
+}));
+jest.unstable_mockModule("../../../src/repositories/player.repository.js", () => ({
+  findPlayerByUserId: jest.fn(),
+}));
+jest.unstable_mockModule("../../../src/repositories/score.repository.js", () => ({
+  createScore: jest.fn(),
+}));
+jest.unstable_mockModule("../../../src/repositories/game-state.repository.js", () => ({
+  saveState: jest.fn(),
+}));
+
+const { updateGameById } = await import("../../../src/repositories/game.repository.js");
+const { findPlayerByUserId } = await import("../../../src/repositories/player.repository.js");
+const { createScore } = await import("../../../src/repositories/score.repository.js");
+const { saveState } = await import("../../../src/repositories/game-state.repository.js");
+const { findWinner, cardScore, calculateScores, checkAndFinishGame } =
+  await import("../../../src/services/game-status.service.js");
+
+const buildState = (overrides = {}) => ({
+  deck: [],
+  hands: {
+    1: [{ color: "red", value: "5" }],
+    2: [
+      { color: "green", value: "3" },
+      { color: "blue", value: "7" },
+    ],
+    3: [{ color: "wild", value: "wild4" }],
+  },
+  playersOrder: [1, 2, 3],
+  discardPile: [{ color: "yellow", value: "1" }],
+  turnHistory: [],
+  unoCalled: {},
+  currentIndex: 0,
+  direction: 1,
+  ...overrides,
+});
+
+describe("game-status.service", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  describe("findWinner (GENERADOR - Req. 7)", () => {
+    test("entrega al primer jugador con la mano vacia", () => {
+      // Arrange: jugador 1 no tiene cartas
+      const state = buildState({
+        hands: { 1: [], 2: [{ color: "red", value: "1" }], 3: [{ color: "blue", value: "2" }] },
+      });
+
+      // Act
+      const first = findWinner(state).next();
+
+      // Assert
+      expect(first.done).toBe(false);
+      expect(first.value).toBe(1);
+    });
+
+    test("no entrega a nadie cuando nadie tiene la mano vacia", () => {
+      // Arrange
+      const state = buildState();
+
+      // Act / Assert
+      expect([...findWinner(state)]).toHaveLength(0);
+    });
+
+    test("es perezoso: corta en el primer hallazgo", () => {
+      // Arrange: todos con mano vacia
+      const state = buildState({ hands: { 1: [], 2: [], 3: [] } });
+
+      // Act: pedimos solo el primer resultado
+      const first = findWinner(state).next();
+
+      // Assert
+      expect(first.value).toBe(1);
+    });
+  });
+
+  describe("cardScore (funcion pura - puntaje UNO estandar)", () => {
+    test("carta numerica vale su numero", () => {
+      // Act / Assert
+      expect(cardScore({ color: "red", value: "7" })).toBe(7);
+      expect(cardScore({ color: "blue", value: "0" })).toBe(0);
+    });
+
+    test("Skip, Reverse y Draw Two valen 20", () => {
+      // Act / Assert
+      expect(cardScore({ color: "red", value: "skip" })).toBe(20);
+      expect(cardScore({ color: "red", value: "reverse" })).toBe(20);
+      expect(cardScore({ color: "red", value: "draw2" })).toBe(20);
+    });
+
+    test("Wild y Wild Draw Four valen 50", () => {
+      // Act / Assert
+      expect(cardScore({ color: "wild", value: "wild" })).toBe(50);
+      expect(cardScore({ color: "wild", value: "wild4" })).toBe(50);
+    });
+  });
+
+  describe("calculateScores (funcion pura)", () => {
+    test("suma las cartas de los demas y se las atribuye al ganador", () => {
+      // Arrange: ganador jugador 1; jugador 2 tiene 3+7=10; jugador 3 tiene wild4=50
+      const state = buildState();
+
+      // Act
+      const result = calculateScores(state, 1);
+
+      // Assert
+      expect(result).toEqual({ winnerId: 1, total: 60 });
+    });
+  });
+
+  describe("checkAndFinishGame", () => {
+    test("retorna gameOver false cuando nadie tiene la mano vacia", async () => {
+      // Arrange
+      const state = buildState();
+
+      // Act
+      const result = await checkAndFinishGame(1, state);
+
+      // Assert: no toca ningun repositorio
+      expect(result).toEqual({ gameOver: false });
+      expect(updateGameById).not.toHaveBeenCalled();
+      expect(saveState).not.toHaveBeenCalled();
+    });
+
+    test("finaliza la partida, registra el score y guarda el estado", async () => {
+      // Arrange: jugador 1 gano (mano vacia)
+      const state = buildState({
+        hands: { 1: [], 2: [{ color: "green", value: "3" }], 3: [{ color: "wild", value: "wild4" }] },
+      });
+      updateGameById.mockResolvedValue({ id: 1, status: "finished" });
+      findPlayerByUserId.mockResolvedValue({ id: 10, userId: 1 });
+      createScore.mockResolvedValue({ id: 1 });
+
+      // Act
+      const result = await checkAndFinishGame(1, state);
+
+      // Assert
+      expect(result).toEqual({ gameOver: true, winnerId: 1, total: 53 }); // 3 + 50
+      expect(updateGameById).toHaveBeenCalledWith(1, { status: "finished" });
+      expect(findPlayerByUserId).toHaveBeenCalledWith(1);
+      expect(createScore).toHaveBeenCalledWith({ playerId: 10, gameId: 1, score: 53 });
+      const saved = saveState.mock.calls[0][1];
+      expect(saved.status).toBe("finished");
+      expect(saved.winnerId).toBe(1);
+    });
+  });
+});
