@@ -9,11 +9,11 @@ import * as R from "ramda";
 // ejemplo didactico: para el resto, los `if` son mas legibles para quien no
 // conoce Ramda y mantienen los mensajes de error claros.
 
-const VALID_COLORS = ["red", "yellow", "green", "blue", "wild"];
+const VALID_COLORS = new Set(["red", "yellow", "green", "blue", "wild"]);
 
 // Predicados individuales (reutilizables y componibles).
 const isColorValid = (data) =>
-  typeof data.color === "string" && VALID_COLORS.includes(data.color);
+  typeof data.color === "string" && VALID_COLORS.has(data.color);
 
 const isValuePresent = (data) =>
   typeof data.value === "string" && data.value.trim() !== "";

@@ -1,6 +1,6 @@
 // Funciones puras: validan los datos de autenticacion sin tocar nada externo.
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
 
 export const validateRegisterData = (data) => {
   const errors = [];
