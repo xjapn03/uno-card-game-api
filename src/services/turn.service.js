@@ -29,6 +29,35 @@ const removeCardFromHand = (hand, card) => {
 };
 
 /**
+ * FUNCION PURA (Req. 6): calcula el siguiente turno a partir del estado y de
+ * la carta que se acaba de jugar (si hubo). Devuelve un estado NUEVO.
+ *
+ * Reglas de avance (reglas UNO estandar):
+ *   - carta normal : avanza 1 en la direccion actual.
+ *   - carta "skip" : avanza 2 (salta al jugador siguiente).
+ *   - carta "reverse": invierte la direccion y avanza 1.
+ *
+ * La aritmetica usa modulo sobre playersOrder y suma n para manejar indices
+ * negativos cuando la direccion es antihoraria:
+ *   (currentIndex + paso * direction + n) % n
+ *
+ * Es pura: no muta el estado de entrada, solo lo recibe y devuelve el nuevo.
+ * @param {Object} state - estado actual (currentIndex, direction, playersOrder).
+ * @param {{color,value}|null} [playedCard=null] - carta jugada (null al robar).
+ * @returns {Object} estado con currentIndex y direction actualizados.
+ */
+export const endTurn = (state, playedCard = null) => {
+  const n = state.playersOrder.length;
+  if (n === 0) return { ...state };
+
+  const step = playedCard?.value === "skip" ? 2 : 1;
+  const direction = playedCard?.value === "reverse" ? -state.direction : state.direction;
+  const nextIndex = (state.currentIndex + step * direction + n) % n;
+
+  return { ...state, currentIndex: nextIndex, direction };
+};
+
+/**
  * Juega una carta del jugador autenticado (Req. 2).
  * Validaciones en orden (cortocircuitan ante el primer fallo):
  *   1. 409 - existe una partida repartida (estado en memoria).
@@ -75,9 +104,8 @@ export const playCard = async (gameId, userId, cardPlayed) => {
     },
     // paso 5: aplicar el efecto de la jugada (composicion inmutable de estado).
     ({ state, newHand }) => {
-      const nextIndex = (state.currentIndex + 1) % state.playersOrder.length;
-
-      saveState(gameId, {
+      // Estado tras jugar la carta, ANTES de avanzar el turno.
+      const afterPlay = {
         ...state,
         hands: { ...state.hands, [userId]: newHand }, // mano sin la carta jugada
         discardPile: [...state.discardPile, cardPlayed], // carta pasa a descarte
@@ -88,8 +116,11 @@ export const playCard = async (gameId, userId, cardPlayed) => {
           ...state.turnHistory,
           { type: "play", userId, card: cardPlayed, at: new Date().toISOString() },
         ],
-        currentIndex: nextIndex, // avanza el turno (Req. 6 lo extiende)
-      });
+      };
+
+      // Req. 6: el fin de turno lo calcula endTurn (pura), aplicando los
+      // efectos Skip/Reverse segun la carta jugada. Sin duplicar la logica.
+      saveState(gameId, endTurn(afterPlay, cardPlayed));
 
       return ok({ message: "Card played successfully" });
     }
@@ -235,9 +266,10 @@ export const drawCard = async (gameId, userId) => {
         return fail(409, ["No hay cartas disponibles para robar."]);
       }
 
-      // Solo el robo VOLUNTARIO avanza el turno (la penalidad de Req. 5 no).
-      const nextIndex = (nextState.currentIndex + 1) % nextState.playersOrder.length;
-      saveState(gameId, { ...nextState, currentIndex: nextIndex });
+      // Req. 6: el robo VOLUNTARIO avanza el turno con endTurn (pura), que
+      // respeta la direccion actual. La penalidad del desafio (Req. 5) NO
+      // avanza el turno, por eso no pasa por aqui.
+      saveState(gameId, endTurn(nextState));
 
       return ok({ message: "Card drawn successfully", card: drawnCards[0] });
     }
