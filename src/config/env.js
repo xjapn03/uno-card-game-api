@@ -9,6 +9,7 @@ export const env = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "1h",
   corsOrigin: process.env.CORS_ORIGIN || "*",
   dbSeed: process.env.DB_SEED || "false",
+  logLevel: process.env.LOG_LEVEL || "info",
   db: {
     dialect: process.env.DB_DIALECT || "postgres",
     host: process.env.DB_HOST || "localhost",

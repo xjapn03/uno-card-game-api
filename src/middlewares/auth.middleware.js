@@ -1,4 +1,5 @@
 import { verifyToken } from "./jwt.js";
+import { logger } from "../config/logger.js";
 
 // Middleware de autenticacion HTTP: extrae el Bearer token, verifica su firma
 // y comprueba que no haya sido revocado en la blacklist (logout).
@@ -26,7 +27,7 @@ export const authenticate = async (req, res, next) => {
     };
     return next();
   } catch (error) {
-    console.error("JWT verification failed:", error.message);
+    logger.error("JWT verification failed", { message: error.message });
     // Distingue "revocado" (verifyToken lanza "Token invalido.") de "firma invalida".
     return res
       .status(401)
