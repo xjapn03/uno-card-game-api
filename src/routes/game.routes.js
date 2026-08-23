@@ -11,6 +11,7 @@ import {
   leaveGameHandler,
   endGameHandler,
   dealGameHandler,
+  playCardHandler,
   getGameStatusHandler,
   getGamePlayersHandler,
   getCurrentPlayerHandler,
@@ -33,6 +34,7 @@ router.post("/:id/start", authenticate, startGameHandler);
 router.post("/:id/leave", authenticate, leaveGameHandler);
 router.post("/:id/end", authenticate, endGameHandler);
 router.post("/:id/deal", authenticate, dealGameHandler);
+router.post("/:id/play", authenticate, playCardHandler);
 
 router.get("/:id/state", getGameStatusHandler);
 router.get("/:id/players", getGamePlayersHandler);
