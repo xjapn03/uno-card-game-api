@@ -184,6 +184,15 @@
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
             "url": { "raw": "{{baseUrl}}/api/games/1/uno", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "uno"] }
           }
+        },
+        {
+          "name": "Challenge UNO (Req 5)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "body": { "mode": "raw", "raw": "{ \"challengedUserId\": 2 }" },
+            "url": { "raw": "{{baseUrl}}/api/games/1/challenge-uno", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "challenge-uno"] }
+          }
         }
       ]
     },

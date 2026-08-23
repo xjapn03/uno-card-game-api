@@ -14,6 +14,7 @@ import {
   playCardHandler,
   drawCardHandler,
   sayUnoHandler,
+  challengeUnoHandler,
   getGameStatusHandler,
   getGamePlayersHandler,
   getCurrentPlayerHandler,
@@ -39,6 +40,7 @@ router.post("/:id/deal", authenticate, dealGameHandler);
 router.post("/:id/play", authenticate, playCardHandler);
 router.post("/:id/draw", authenticate, drawCardHandler);
 router.post("/:id/uno", authenticate, sayUnoHandler);
+router.post("/:id/challenge-uno", authenticate, challengeUnoHandler);
 
 router.get("/:id/state", getGameStatusHandler);
 router.get("/:id/players", getGamePlayersHandler);

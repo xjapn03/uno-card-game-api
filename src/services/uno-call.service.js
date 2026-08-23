@@ -12,6 +12,8 @@
 //   Con un .filter se recorrerian todos los jugadores siempre.
 
 import { getState, saveState } from "../repositories/game-state.repository.js";
+import { validateUnoChallenge } from "../validators/uno-call.validator.js";
+import { applyDraw } from "./turn.service.js";
 import { Either } from "../monads/either.monad.js";
 import { ok, fail, toContract } from "../monads/result.js";
 
@@ -57,6 +59,78 @@ export const sayUno = async (gameId, userId) => {
       // efecto: marcar la declaracion (inmutable, con spread).
       saveState(gameId, { ...state, unoCalled: { ...state.unoCalled, [userId]: true } });
       return ok({ message: "UNO said successfully" });
+    }
+  );
+
+  return toContract(result);
+};
+
+/**
+ * Desafia a un jugador por NO haber dicho UNO (Req. 5).
+ * Valido cuando el desafiado tiene EXACTAMENTE 1 carta y no la declaro
+ * (unoCalled false). Si es valido, la PENALIDAD es robar 2 cartas.
+ *
+ * DRY: el robo de penalidad reutiliza applyDraw() (la misma mecanica de
+ * drawCard del Req. 3) sin duplicar la logica de reciclaje del mazo.
+ * La penalidad NO avanza el turno (solo el robo voluntario lo hace).
+ *
+ * Validaciones en orden (cortocircuitan ante el primer fallo):
+ *   1. 400 - challengedUserId valido (validator puro).
+ *   2. 409 - existe una partida repartida.
+ *   3. 400 - no puede desafiarse a si mismo.
+ *   4. 400 - el desafiado tiene exactamente 1 carta.
+ *   5. 400 - el desafiado NO dijo UNO.
+ *   6. Efecto: penalidad de 2 cartas.
+ * @param {number|string} gameId
+ * @param {number} challengerId - quien desafia (req.user.userId).
+ * @param {number} challengedUserId - a quien desafian (body).
+ */
+export const challengeUno = async (gameId, challengerId, challengedUserId) => {
+  const result = await Either.pipe(
+    Either.fromValidation(validateUnoChallenge({ challengedUserId }), 400),
+    () => {
+      const state = getState(gameId);
+      return state
+        ? ok(state)
+        : fail(409, ["Aun no se ha repartido el mazo de este juego."]);
+    },
+    (state) =>
+      challengerId !== challengedUserId
+        ? ok(state)
+        : fail(400, ["No puedes desafiarte a ti mismo."]),
+    (state) => {
+      const handLength = (state.hands[challengedUserId] || []).length;
+      return handLength === 1
+        ? ok(state)
+        : fail(400, ["Solo se puede desafiar a quien tenga 1 carta."]);
+    },
+    (state) =>
+      state.unoCalled[challengedUserId]
+        ? fail(400, ["El jugador ya dijo UNO."])
+        : ok(state),
+    (state) => {
+      // Efecto: el desafiado roba 2 cartas de penalidad (applyDraw, DRY).
+      const { nextState, drawnCards } = applyDraw(state, challengedUserId, 2);
+
+      saveState(gameId, {
+        ...nextState,
+        turnHistory: [
+          ...nextState.turnHistory,
+          {
+            type: "challenge",
+            challengerId,
+            challengedUserId,
+            cards: drawnCards,
+            at: new Date().toISOString(),
+          },
+        ],
+      });
+
+      return ok({
+        message: "Challenge successful",
+        challenged: challengedUserId,
+        penalty_cards: drawnCards.length,
+      });
     }
   );
 

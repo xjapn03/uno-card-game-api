@@ -9,7 +9,7 @@ jest.unstable_mockModule("../../../src/repositories/game-state.repository.js", (
 
 const { getState, saveState } =
   await import("../../../src/repositories/game-state.repository.js");
-const { sayUno, monitorUnoCalls } = await import("../../../src/services/uno-call.service.js");
+const { sayUno, challengeUno, monitorUnoCalls } = await import("../../../src/services/uno-call.service.js");
 
 const buildState = (overrides = {}) => ({
   deck: [],
@@ -138,6 +138,120 @@ describe("uno-call.service", () => {
       // Assert
       expect(first.done).toBe(false);
       expect(first.value).toBe(1);
+    });
+  });
+
+  describe("challengeUno", () => {
+    test("penaliza con 2 cartas al jugador desafiado que no dijo UNO", async () => {
+      // Arrange: jugador 1 desafia al jugador 2 (tiene 1 carta, no dijo UNO).
+      getState.mockReturnValue(
+        buildState({
+          deck: [
+            { color: "yellow", value: "2" },
+            { color: "blue", value: "9" },
+          ],
+          hands: {
+            1: [
+              { color: "red", value: "5" },
+              { color: "blue", value: "7" },
+            ],
+            2: [{ color: "green", value: "3" }],
+          },
+          unoCalled: {},
+        })
+      );
+
+      // Act
+      const result = await challengeUno(1, 1, 2);
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(result.data.penalty_cards).toBe(2);
+      const saved = saveState.mock.calls[0][1];
+      expect(saved.hands[2]).toHaveLength(3); // 1 + 2 de penalidad
+      expect(saved.deck).toEqual([]); // robo las 2 cartas del mazo
+      expect(saved.unoCalled[2]).toBe(false); // su mano ya no tiene 1 carta
+    });
+
+    test("retorna 400 cuando el desafiado ya dijo UNO", async () => {
+      // Arrange: jugador 2 dijo UNO
+      getState.mockReturnValue(
+        buildState({
+          hands: {
+            1: [{ color: "red", value: "5" }],
+            2: [{ color: "green", value: "3" }],
+          },
+          unoCalled: { 2: true },
+        })
+      );
+
+      // Act
+      const result = await challengeUno(1, 1, 2);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(400);
+      expect(result.errors).toContain("El jugador ya dijo UNO.");
+    });
+
+    test("retorna 400 cuando el desafiado tiene mas de 1 carta", async () => {
+      // Arrange: jugador 2 tiene 2 cartas
+      getState.mockReturnValue(
+        buildState({
+          hands: {
+            1: [{ color: "red", value: "5" }],
+            2: [
+              { color: "green", value: "3" },
+              { color: "blue", value: "7" },
+            ],
+          },
+        })
+      );
+
+      // Act
+      const result = await challengeUno(1, 1, 2);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(400);
+      expect(result.errors).toContain("Solo se puede desafiar a quien tenga 1 carta.");
+    });
+
+    test("retorna 400 cuando el jugador se desafia a si mismo", async () => {
+      // Arrange
+      getState.mockReturnValue(buildState());
+
+      // Act: jugador 1 se desafia a si mismo
+      const result = await challengeUno(1, 1, 1);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(400);
+      expect(result.errors).toContain("No puedes desafiarte a ti mismo.");
+    });
+
+    test("retorna 400 cuando challengedUserId es invalido (validacion pura)", async () => {
+      // Arrange
+      getState.mockReturnValue(buildState());
+
+      // Act
+      const result = await challengeUno(1, 1, undefined);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(400);
+    });
+
+    test("retorna 409 cuando el juego no tiene una partida repartida", async () => {
+      // Arrange
+      getState.mockReturnValue(null);
+
+      // Act
+      const result = await challengeUno(1, 1, 2);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(409);
     });
   });
 });

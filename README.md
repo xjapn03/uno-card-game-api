@@ -250,6 +250,7 @@ Postman. Todos los ejemplos detallados de request/response estan en
 | `POST` | `/games/:id/play` | Jugar una carta válida (Req. 2) 🔒 | 200 / 401 / 400 / 403 / 409 |
 | `POST` | `/games/:id/draw` | Robar una carta si no hay jugadas válidas (Req. 3) 🔒 | 200 / 401 / 403 / 409 |
 | `POST` | `/games/:id/uno` | Decir UNO cuando te queda 1 carta (Req. 4) 🔒 | 200 / 401 / 400 / 409 |
+| `POST` | `/games/:id/challenge-uno` | Desafiar a quien no dijo UNO (Req. 5) 🔒 | 200 / 401 / 400 / 409 |
 
 Al unirse o crear juego, se auto-crea un perfil `Player` vinculado al usuario si no
 existe (`ensurePlayerForUser`).
@@ -279,6 +280,12 @@ queda exactamente 1 carta (400 si le quedan más). El monitoreo usa el generador
 entrega con `yield` a quienes tienen 1 carta sin declarar — es la base del desafío
 (Req. 5). Al jugar o robar una carta, la declaración se resetea automáticamente
 (`unoCalled[player] = false`).
+
+`POST /games/:id/challenge-uno` recibe `{ "challengedUserId": 2 }` y desafía a ese
+jugador. Es válido si tiene exactamente 1 carta y no la declaró; si es válido, la
+**penalidad** es robar 2 cartas. El robo reutiliza `applyDraw` (la misma mecánica de
+`drawCard` del Req. 3) — DRY: no se duplica la lógica de reciclaje del mazo. La
+penalidad no avanza el turno.
 
 ### Game State — `/api/games` (lectura publica)
 
@@ -508,8 +515,8 @@ frontends o llamadas entre backends, no para testear el propio servidor.
 
 ```bash
 npm test -- --coverage
-# 377 tests en 28 suites
-# Coverage: 97.93% statements
+# 390 tests en 29 suites
+# Coverage: 98.14% statements
 ```
 
 Jest genera `coverage/lcov.info`, consumido por **SonarCloud** en el pipeline de CI.
