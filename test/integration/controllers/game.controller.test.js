@@ -45,6 +45,10 @@ jest.unstable_mockModule("../../../src/services/turn.service.js", () => ({
   drawCard: jest.fn(),
 }));
 
+jest.unstable_mockModule("../../../src/services/uno-call.service.js", () => ({
+  sayUno: jest.fn(),
+}));
+
 const { verify } = await import("jsonwebtoken");
 const { isTokenBlacklisted } = await import("../../../src/repositories/blacklisted-token.repository.js");
 const { registerGame, listGames, getGame, editGame, removeGame } =
@@ -55,6 +59,7 @@ const { getGameStatus, getPlayersInGame, getCurrentPlayer, getTopCard, getGameSc
   await import("../../../src/services/game-state.service.js");
 const { dealCardsForGame } = await import("../../../src/services/deck.service.js");
 const { playCard, drawCard } = await import("../../../src/services/turn.service.js");
+const { sayUno } = await import("../../../src/services/uno-call.service.js");
 const { app } = await import("../../../src/app.js");
 
 const validToken = () => {
@@ -451,6 +456,40 @@ describe("games.controller (integracion)", () => {
 
       // Assert
       expect(response.status).toBe(409);
+    });
+  });
+
+  describe("POST /api/games/:id/uno", () => {
+    test("retorna 200 cuando el jugador dice UNO con 1 carta", async () => {
+      // Arrange
+      sayUno.mockResolvedValue({ success: true, data: { message: "UNO said successfully" } });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/uno")
+        .set("Authorization", validToken());
+
+      // Assert
+      expect(sayUno).toHaveBeenCalledWith("1", 1);
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ message: "UNO said successfully" });
+    });
+
+    test("retorna 400 cuando al jugador le quedan mas de 1 carta", async () => {
+      // Arrange
+      sayUno.mockResolvedValue({
+        success: false,
+        statusCode: 400,
+        errors: ["Solo puedes decir UNO cuando te queda 1 carta."],
+      });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/uno")
+        .set("Authorization", validToken());
+
+      // Assert
+      expect(response.status).toBe(400);
     });
   });
 
