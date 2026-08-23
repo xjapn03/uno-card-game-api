@@ -321,6 +321,7 @@ automáticamente al final de `playCard`. `checkAndFinishGame` en
 | `GET` | `/games/:id/top-card` | Carta superior de la pila de descartes (tabla historica) | 200 / 404 |
 | `GET` | `/games/:id/scores` | Puntuaciones agrupadas por username | 200 / 404 |
 | `GET` | `/games/:id/hand` | Mano del usuario autenticado 🔒 (Req. 9) | 200 / 401 / 404 / 409 |
+| `GET` | `/games/:id/history` | Historial de movimientos de la partida (Req. 10) | 200 / 404 / 409 |
 
 Los endpoints de Game State resuelven IDs a nombres de usuario: la DB guarda
 `playerId`, la API devuelve `"alice": 120`. Esta traduccion ocurre en
@@ -342,6 +343,12 @@ respuesta con el estado publico de la partida en memoria — `current_player`,
 autenticado. **Regla de autorización:** el service usa siempre `req.user.userId` del
 token — nunca acepta un `player` del cliente —, así que es imposible ver manos ajenas.
 409 si la partida no está repartida, 404 si el usuario no participa.
+
+`GET /games/:id/history` (Req. 10): devuelve el historial de movimientos de la partida
+en memoria, en orden cronológico (`turn_history`). Cada acción (jugar, robar, decir
+UNO, desafiar) agrega una entrada con `appendToHistory` en
+`src/repositories/game-state.repository.js` (push inmutable: crea un array nuevo, no
+muta el original). El historial inicia vacío tras el reparto.
 
 ### Cards — `/api/cards`
 
@@ -557,8 +564,8 @@ frontends o llamadas entre backends, no para testear el propio servidor.
 
 ```bash
 npm test -- --coverage
-# 426 tests en 30 suites
-# Coverage: 98.04% statements
+# 434 tests en 30 suites
+# Coverage: 98.10% statements
 ```
 
 Jest genera `coverage/lcov.info`, consumido por **SonarCloud** en el pipeline de CI.
