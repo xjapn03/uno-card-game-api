@@ -549,7 +549,7 @@ frontends o llamadas entre backends, no para testear el propio servidor.
 
 ```bash
 npm test -- --coverage
-# 417 tests en 30 suites
+# 421 tests en 30 suites
 # Coverage: 98.04% statements
 ```
 
