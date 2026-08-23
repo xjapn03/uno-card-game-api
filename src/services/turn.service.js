@@ -78,6 +78,12 @@ export const endTurn = (state, playedCard = null) => {
 export const playCard = async (gameId, userId, cardPlayed) => {
   const result = await Either.pipe(
     ok(gameId),
+    // paso 0: la carta es obligatoria (evita crash con body/evento vacio).
+    // Devuelve ok(gameId) para no reemplazar el valor que fluye por la pipeline.
+    () =>
+      cardPlayed && cardPlayed.color && cardPlayed.value
+        ? ok(gameId)
+        : fail(400, ["La carta es obligatoria."]),
     // paso 1: la partida debe tener estado repartido.
     (id) => {
       const state = getState(id);

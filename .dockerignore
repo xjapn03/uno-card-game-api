@@ -1,0 +1,17 @@
+# Dependencias y artefactos locales
+node_modules
+npm-debug.log*
+*.log
+logs
+coverage
+dist
+
+# Entorno y git
+.env
+.env.*
+.git
+.gitignore
+
+# Documentacion y pruebas (no van a la imagen); docs/seed.sql SI va (seed runtime)
+test
+*.md

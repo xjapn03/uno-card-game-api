@@ -1,0 +1,69 @@
+# ============================================================================
+# docker-compose: levanta la API (UNO) + PostgreSQL listos para usar.
+# ----------------------------------------------------------------------------
+# Uso:
+#   docker compose up --build          # construye y levanta
+#   docker compose logs -f api         # logs JSON (winston) de la API
+#   curl http://localhost:3000/health  # healthcheck
+#
+# Variables con defaults (se pueden sobrescribir en un archivo .env junto al
+# compose):
+#   DB_USER / DB_PASSWORD / DB_NAME / DB_SEED / JWT_SECRET / LOG_LEVEL
+#
+# Para modo produccion: NODE_ENV=production y DB_SEED=false.
+# ============================================================================
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: uno-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-uno_capstone}
+    ports:
+      # Puerto del HOST (5433) -> 5432 del contenedor. Se usa 5433 para no
+      # chocar con un PostgreSQL local que ya ocupe el 5432 del host.
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-uno_capstone}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: uno-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy   # espera a que PostgreSQL este listo
+    environment:
+      NODE_ENV: development           # desarrollo: permite el seed
+      PORT: 3000
+      DB_HOST: db                     # nombre del servicio (no localhost)
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-uno_capstone}
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_SEED: ${DB_SEED:-true}       # true: trunca y siembra datos de prueba
+      JWT_SECRET: ${JWT_SECRET:-dev-secret}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      # API (HTTP + WebSocket) expuesta al host.
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 25s
+      retries: 3
+
+volumes:
+  pgdata:   # persiste PostgreSQL entre reinicios

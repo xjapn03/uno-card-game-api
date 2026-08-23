@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { sequelize } from "./database.js";
+import { logger } from "./logger.js";
 
 // Auto-seed para desarrollo: recrea el esquema desde cero (drop + create) y
 // luego ejecuta la seccion "SEED DATA" de docs/seed.sql, que trunca las tablas
@@ -30,5 +31,5 @@ export const seedDatabase = async () => {
   const dataSql = extractSeedData(seedSql);
   await sequelize.query(dataSql);
 
-  console.log("Base de datos truncada y sembrada con datos de prueba.");
+  logger.info("Base de datos truncada y sembrada con datos de prueba.");
 };

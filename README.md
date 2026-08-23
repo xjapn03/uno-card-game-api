@@ -596,7 +596,7 @@ frontends o llamadas entre backends, no para testear el propio servidor.
 
 ```bash
 npm test -- --coverage
-# 448 tests en 32 suites
+# 452 tests en 33 suites
 # Coverage: 98.22% statements
 ```
 
@@ -626,6 +626,54 @@ Pipeline en `.gitlab-ci.yml` con 4 stages:
 | `test` | `npm test -- --coverage`, genera `coverage/lcov.info` | MRs, develop, main |
 | `sonarcloud` | SonarScanner lee `lcov.info` y evalua quality gate | main |
 | `publish` | Empaqueta `dist/uno-capstone.tar.gz` | main |
+
+---
+
+## Logging y monitoreo (Req. 13)
+
+Winston genera **logs JSON estructurados** (una linea parseable por evento) a consola
+(`docker logs`) y a `logs/error-*.log` con **rotacion diaria** comprimida
+(`winston-daily-rotate-file`, retencion configurable). Nivel via `LOG_LEVEL`
+(`debug < info < warn < error`). El `morgan` de acceso HTTP tambien envia sus logs a
+Winston (mismo flujo). El error handler registra con `logger.error` y responde el
+status via `errorStatus` (SRP: registrar != decidir status).
+
+**Opciones de monitoreo** (mejor escala, documentadas para el capstone):
+
+| Opcion | Que te da | Implementacion |
+|---|---|---|
+| `docker logs -f uno-api` | Logs en vivo de la API (consola) | Ya activo |
+| JSON estructurado + rotacion | Parseable por cualquier agregador | Ya activo |
+| **Grafana Loki + Promtail** | Dashboard de logs con busqueda | Promtail envia los JSON a Loki (no incluido) |
+| **ELK (Filebeat/Logstash/ES/Kibana)** | Stack completo de logs | Filebeat envia a Logstash (no incluido) |
+| **Prometheus + `prom-client`** | Metricas (RPS, latencia, conteo de errores) | Requiere agregar `prom-client` y un endpoint `/metrics` |
+| **Sentry** | Trazado de errores con contexto | `@sentry/node` (no incluido) |
+
+Para el capstone, lo recomendado es `docker logs` + el `/health` (ya expuesto) y,
+si se quiere profundizar, Promtail+Loki o `prom-client`/metrics.
+
+---
+
+## Docker
+
+El repositorio incluye un `Dockerfile` optimizado (multi-stage, usuario no-root,
+`npm ci --omit=dev`, HEALTHCHECK) y un `docker-compose.yml` que levanta **API +
+PostgreSQL** listos para usar con seed de datos.
+
+```bash
+docker compose up --build        # construye y levanta db + api
+docker compose logs -f api       # logs JSON (winston) en vivo
+curl http://localhost:3000/health
+
+# Detener (conserva el volumen de PostgreSQL)
+docker compose down
+```
+
+- La API queda en `http://localhost:3000` (HTTP + WebSocket).
+- PostgreSQL queda en el host `localhost:5433` (el 5432 se deja libre por si hay un
+  Postgres local; el contenedor lo usa internamente en 5432).
+- `DB_SEED=true` por defecto: siembra alice/bob/carlos y los juegos 1/2 al arrancar.
+- Para produccion: `NODE_ENV=production DB_SEED=false docker compose up -d`.
 
 ---
 
@@ -662,7 +710,7 @@ npm run dev
 |---|---|
 | `npm run dev` | Servidor con nodemon + seed automatico |
 | `npm start` | Servidor en produccion |
-| `npm test` | 294 tests (21 suites) |
+| `npm test` | 452 tests (33 suites) |
 | `npm test -- --coverage` | Tests + reporte de cobertura |
 | `npx jest test/unit` | Solo tests unitarios |
 | `npx jest test/integration` | Solo tests de integracion |
@@ -681,6 +729,7 @@ npm run dev
 | `DB_NAME` | `uno_capstone` | Nombre de la base de datos |
 | `DB_USER` | `postgres` | Usuario de PostgreSQL |
 | `DB_PASSWORD` | `postgres` | Contrasena de PostgreSQL |
+| `LOG_LEVEL` | `info` | Nivel del logger (debug/info/warn/error) |
 
 ### Postman
 

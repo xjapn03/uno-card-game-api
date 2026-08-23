@@ -1,5 +1,6 @@
 import { Sequelize } from "sequelize";
 import { env } from "./env.js";
+import { logger } from "./logger.js";
 
 export const sequelize = new Sequelize(
   env.db.name,
@@ -9,16 +10,17 @@ export const sequelize = new Sequelize(
     host: env.db.host,
     port: env.db.port,
     dialect: env.db.dialect,
-    logging: env.nodeEnv === "development" ? console.log : false,
+    // Req. 13: los SQL de Sequelize van a nivel debug (solo visibles con LOG_LEVEL=debug).
+    logging: env.nodeEnv === "development" ? (sql) => logger.debug(sql) : false,
   }
 );
 
 export const connectDatabase = async () => {
   try {
     await sequelize.authenticate();
-    console.log("Conexion a la base de datos establecida correctamente.");
+    logger.info("Conexion a la base de datos establecida correctamente.");
   } catch (error) {
-    console.error("No se pudo conectar a la base de datos:", error.message);
+    logger.error("No se pudo conectar a la base de datos:", error.message);
     throw error;
   }
 };

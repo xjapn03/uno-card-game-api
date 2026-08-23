@@ -2,8 +2,9 @@ import express from "express";
 import cors from "cors";
 import morgan from "morgan";
 import apiRoutes from "./routes/index.js";
-import { errorStatus } from "./errors/index.js";
 import { env } from "./config/env.js";
+import { logger } from "./config/logger.js";
+import { errorHandler } from "./middlewares/error.middleware.js";
 
 export const app = express();
 
@@ -12,7 +13,15 @@ app.disable("x-powered-by");
 
 // CORS restringido a un origen configurable; por defecto abierto para desarrollo.
 app.use(cors({ origin: env.corsOrigin }));
-app.use(morgan("dev"));
+
+// Logs de acceso HTTP (morgan) redirigidos a winston (Req. 13): los requests
+// quedan en el mismo flujo de logs estructurados (JSON) que los errores.
+app.use(
+  morgan(env.nodeEnv === "production" ? "combined" : "dev", {
+    stream: { write: (message) => logger.info(message.trim()) },
+  })
+);
+
 app.use(express.json());
 
 app.get("/health", (_req, res) => {
@@ -21,11 +30,6 @@ app.get("/health", (_req, res) => {
 
 app.use("/api", apiRoutes);
 
-// Manejador centralizado de errores no controlados.
-// Mapea errores de dominio a codigos de estado (ver src/errors/index.js);
-// los errores desconocidos devuelven 500.
-app.use((err, _req, res, _next) => {
-  console.error(err);
-  const status = errorStatus(err);
-  res.status(status).json({ errors: [err.message || "Error interno del servidor."] });
-});
+// Manejador centralizado de errores no controlados: registra (logger) y
+// responde el status correcto (errorStatus). Errores desconocidos -> 500.
+app.use(errorHandler);
