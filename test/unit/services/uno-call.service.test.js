@@ -25,6 +25,7 @@ const buildState = (overrides = {}) => ({
   turnHistory: [],
   unoCalled: {},
   currentIndex: 0,
+  direction: 1,
   ...overrides,
 });
 
