@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "UNO Capstone API",
-    "description": "Coleccion de la API de UNO Capstone. Incluye endpoints de Players, Games, Game Sessions, Game State, Cards, Scores y Auth. Datos de prueba: usuarios alice/bob/carlos con password 'password123', juegos 1 (waiting) y 2 (active con 3 jugadores: alice, bob, carlos), cartas y scores del juego 2. FLUJO UNO (Req. 1-7): usar el juego 2 (active) -> login como alice (primer turno), bob y carlos; ejecutar Deal Cards, luego Play/Draw/Uno/Challenge. Al levantar con npm run dev y DB_SEED=true, la base se trunca, recrea y siembra con estos datos.",
+    "description": "Coleccion de la API de UNO Capstone. Incluye endpoints de Players, Games, Game Sessions, Game State, Cards, Scores, Auth y WebSocket. Datos de prueba: usuarios alice/bob/carlos con password 'password123', juegos 1 (waiting) y 2 (active con 3 jugadores: alice, bob, carlos) y cartas del juego 2 (sin scores: arrancan vacios para la partida UNO). FLUJO UNO (Req. 1-7): usar el juego 2 (active) -> login como alice (primer turno), bob y carlos; ejecutar Deal Cards, luego Play/Draw/Uno/Challenge. WebSocket: carpeta WS con eventos join/deal/play-card/draw-card/say-uno/challenge-uno (auth token en el handshake). Al levantar con docker compose up --build (o npm run dev con DB_SEED=true), la base se trunca, recrea y siembra con estos datos.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -413,10 +413,127 @@
           }
         }
       ]
+    },
+    {
+      "name": "WebSocket",
+      "item": [
+        {
+          "name": "WS Connect + Join (Req 12)",
+          "request": {
+            "method": "CONNECT",
+            "header": [],
+            "body": { "mode": "raw", "raw": "{ \"token\": \"{{accessToken}}\" }" },
+            "url": { "raw": "{{wsBaseUrl}}/socket.io/?EIO=4&transport=websocket", "host": ["{{wsBaseUrl}}"], "path": ["socket.io"], "query": [{ "key": "EIO", "value": "4" }, { "key": "transport", "value": "websocket" }] }
+          },
+          "event": [
+            {
+              "listen": "socket:connected",
+              "script": {
+                "exec": [
+                  "pm.test('Conectado', () => pm.expect(pm.response).to.not.be.null);",
+                  "socket.emit('join', 2);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "WS Deal (Req 1)",
+          "request": {
+            "method": "CONNECT",
+            "header": [],
+            "body": { "mode": "raw", "raw": "{ \"token\": \"{{accessToken}}\" }" },
+            "url": { "raw": "{{wsBaseUrl}}/socket.io/?EIO=4&transport=websocket", "host": ["{{wsBaseUrl}}"], "path": ["socket.io"], "query": [{ "key": "EIO", "value": "4" }, { "key": "transport", "value": "websocket" }] }
+          },
+          "event": [
+            {
+              "listen": "socket:connected",
+              "script": {
+                "exec": ["socket.emit('deal', { gameId: 2, options: { cardsPerPlayer: 7 } });"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "WS Play Card (Req 2/6/7)",
+          "request": {
+            "method": "CONNECT",
+            "header": [],
+            "body": { "mode": "raw", "raw": "{ \"token\": \"{{accessToken}}\" }" },
+            "url": { "raw": "{{wsBaseUrl}}/socket.io/?EIO=4&transport=websocket", "host": ["{{wsBaseUrl}}"], "path": ["socket.io"], "query": [{ "key": "EIO", "value": "4" }, { "key": "transport", "value": "websocket" }] }
+          },
+          "event": [
+            {
+              "listen": "socket:connected",
+              "script": {
+                "exec": ["socket.emit('play-card', { gameId: 2, card: { color: 'red', value: '5' } });"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "WS Draw Card (Req 3)",
+          "request": {
+            "method": "CONNECT",
+            "header": [],
+            "body": { "mode": "raw", "raw": "{ \"token\": \"{{accessToken}}\" }" },
+            "url": { "raw": "{{wsBaseUrl}}/socket.io/?EIO=4&transport=websocket", "host": ["{{wsBaseUrl}}"], "path": ["socket.io"], "query": [{ "key": "EIO", "value": "4" }, { "key": "transport", "value": "websocket" }] }
+          },
+          "event": [
+            {
+              "listen": "socket:connected",
+              "script": {
+                "exec": ["socket.emit('draw-card', 2);"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "WS Say UNO (Req 4)",
+          "request": {
+            "method": "CONNECT",
+            "header": [],
+            "body": { "mode": "raw", "raw": "{ \"token\": \"{{accessToken}}\" }" },
+            "url": { "raw": "{{wsBaseUrl}}/socket.io/?EIO=4&transport=websocket", "host": ["{{wsBaseUrl}}"], "path": ["socket.io"], "query": [{ "key": "EIO", "value": "4" }, { "key": "transport", "value": "websocket" }] }
+          },
+          "event": [
+            {
+              "listen": "socket:connected",
+              "script": {
+                "exec": ["socket.emit('say-uno', 2);"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "WS Challenge UNO (Req 5)",
+          "request": {
+            "method": "CONNECT",
+            "header": [],
+            "body": { "mode": "raw", "raw": "{ \"token\": \"{{accessToken}}\" }" },
+            "url": { "raw": "{{wsBaseUrl}}/socket.io/?EIO=4&transport=websocket", "host": ["{{wsBaseUrl}}"], "path": ["socket.io"], "query": [{ "key": "EIO", "value": "4" }, { "key": "transport", "value": "websocket" }] }
+          },
+          "event": [
+            {
+              "listen": "socket:connected",
+              "script": {
+                "exec": ["socket.emit('challenge-uno', { gameId: 2, challengedUserId: 2 });"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "wsBaseUrl", "value": "ws://localhost:3000" },
     { "key": "accessToken", "value": "" }
   ]
 }
