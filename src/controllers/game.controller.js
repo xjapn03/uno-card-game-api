@@ -20,6 +20,7 @@ import {
   getTopCard,
   getGameScores,
 } from "../services/game-state.service.js";
+import { dealCardsForGame } from "../services/deck.service.js";
 
 // Capa de presentacion: traduce HTTP <-> logica de negocio.
 // No contiene reglas de negocio ni acceso a datos.
@@ -126,6 +127,16 @@ export const leaveGameHandler = async (req, res) => {
 
 export const endGameHandler = async (req, res) => {
   const result = await endGame(req.params.id, req.user);
+
+  if (!result.success) {
+    return res.status(result.statusCode).json({ errors: result.errors });
+  }
+
+  return res.status(200).json(result.data);
+};
+
+export const dealGameHandler = async (req, res) => {
+  const result = await dealCardsForGame(req.params.id, req.body || {});
 
   if (!result.success) {
     return res.status(result.statusCode).json({ errors: result.errors });
