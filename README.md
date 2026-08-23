@@ -293,8 +293,10 @@ Al terminar `playCard` o `drawCard`, el siguiente turno lo calcula la **función
 `endTurn(state, playedCard)` en `src/services/turn.service.js` (sin duplicar la lógica).
 Reglas UNO estándar sobre el `currentIndex` (con dirección almacenada en el estado):
 carta normal → avanza 1; **Skip** → avanza 2 (salta al siguiente); **Reverse** →
-invierte la dirección (`1` horario / `-1` antihorario) y avanza 1. El avance es por
-módulo sobre `playersOrder`, sumando `n` para manejar índices negativos.
+invierte la dirección (`1` horario / `-1` antihorario) y avanza 1; **Draw Two** y
+**Wild Draw Four** → el siguiente jugador roba 2/4 cartas de penalidad y pierde el
+turno (avanza 2). El avance es por módulo sobre `playersOrder`, sumando `n` para manejar
+índices negativos.
 
 ### Fin de juego (Req. 7)
 
@@ -323,6 +325,12 @@ automáticamente al final de `playCard`. `checkAndFinishGame` en
 Los endpoints de Game State resuelven IDs a nombres de usuario: la DB guarda
 `playerId`, la API devuelve `"alice": 120`. Esta traduccion ocurre en
 `game-state.service.js`.
+
+`GET /games/:id/current-player` y `GET /games/:id/top-card`: cuando hay una partida
+repartida (estado en memoria) leen el jugador en turno real y la carta superior real
+de la pila de descarte; sin partida en memoria, caen al comportamiento historico
+(joinedAt / tabla `cards`). El orden de jugadores (`findPlayersByGame`) es por
+`joinedAt` ASC, consistente con el turno del reparto.
 
 `GET /games/:id/state` (Req. 8): cuando la partida ya fue repartida, extiende la
 respuesta con el estado publico de la partida en memoria — `current_player`,
@@ -549,7 +557,7 @@ frontends o llamadas entre backends, no para testear el propio servidor.
 
 ```bash
 npm test -- --coverage
-# 421 tests en 30 suites
+# 426 tests en 30 suites
 # Coverage: 98.04% statements
 ```
 
