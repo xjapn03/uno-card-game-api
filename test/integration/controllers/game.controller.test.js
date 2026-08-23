@@ -42,6 +42,7 @@ jest.unstable_mockModule("../../../src/services/deck.service.js", () => ({
 
 jest.unstable_mockModule("../../../src/services/turn.service.js", () => ({
   playCard: jest.fn(),
+  drawCard: jest.fn(),
 }));
 
 const { verify } = await import("jsonwebtoken");
@@ -53,7 +54,7 @@ const { createGameForUser, joinGame, setPlayerReady, startGame, leaveGame, endGa
 const { getGameStatus, getPlayersInGame, getCurrentPlayer, getTopCard, getGameScores } =
   await import("../../../src/services/game-state.service.js");
 const { dealCardsForGame } = await import("../../../src/services/deck.service.js");
-const { playCard } = await import("../../../src/services/turn.service.js");
+const { playCard, drawCard } = await import("../../../src/services/turn.service.js");
 const { app } = await import("../../../src/app.js");
 
 const validToken = () => {
@@ -410,6 +411,46 @@ describe("games.controller (integracion)", () => {
 
       // Assert
       expect(response.status).toBe(403);
+    });
+  });
+
+  describe("POST /api/games/:id/draw", () => {
+    test("retorna 200 con la carta robada cuando no hay jugadas validas", async () => {
+      // Arrange
+      drawCard.mockResolvedValue({
+        success: true,
+        data: { message: "Card drawn successfully", card: { color: "green", value: "9" } },
+      });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/draw")
+        .set("Authorization", validToken());
+
+      // Assert
+      expect(drawCard).toHaveBeenCalledWith("1", 1);
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        message: "Card drawn successfully",
+        card: { color: "green", value: "9" },
+      });
+    });
+
+    test("retorna 409 cuando el jugador tiene cartas jugables", async () => {
+      // Arrange
+      drawCard.mockResolvedValue({
+        success: false,
+        statusCode: 409,
+        errors: ["Debes jugar una carta jugable en lugar de robar."],
+      });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/draw")
+        .set("Authorization", validToken());
+
+      // Assert
+      expect(response.status).toBe(409);
     });
   });
 

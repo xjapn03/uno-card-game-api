@@ -56,6 +56,23 @@ export const buildStandardDeck = () => {
 };
 
 /**
+ * Mezcla un mazo con el algoritmo Fisher-Yates (barajado uniforme, O(n)).
+ * PURA: trabaja sobre una copia ([...deck]) y devuelve un array nuevo; la
+ * entrada no se modifica. Se usa para reciclar la pila de descarte cuando el
+ * mazo se agota (Req. 3).
+ * @param {Array} deck
+ * @returns {Array}
+ */
+export const shuffleDeck = (deck) => {
+  const shuffled = [...deck];
+  for (let i = shuffled.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+};
+
+/**
  * Reparte cardsPerPlayer cartas a cada jugador, de forma RECURSIVA y PURA.
  *
  * @param {string[]} players          - ids de jugadores en orden de turno.
