@@ -1,4 +1,4 @@
-import { saveState, getState, resetState } from "../../../src/repositories/game-state.repository.js";
+import { saveState, getState, resetState, appendToHistory } from "../../../src/repositories/game-state.repository.js";
 
 // Repositorio de estado mutable de la partida en curso.
 // A diferencia de los demas repositorios (que hablan con Sequelize/PostgreSQL),
@@ -46,5 +46,30 @@ describe("game-state.repository (estado en memoria)", () => {
 
     // Assert
     expect(getState(1)).toEqual({ hands: { 1: ["green-3"] } });
+  });
+
+  describe("appendToHistory (push inmutable - Req. 10)", () => {
+    test("agrega una entrada al final creando un array NUEVO (no muta el original)", () => {
+      // Arrange
+      const history = [{ type: "play", userId: 1 }];
+
+      // Act
+      const next = appendToHistory(history, { type: "draw", userId: 2 });
+
+      // Assert
+      expect(next).toEqual([
+        { type: "play", userId: 1 },
+        { type: "draw", userId: 2 },
+      ]);
+      expect(history).toHaveLength(1); // el array de entrada no se toco
+    });
+
+    test("funciona sobre un historial vacio", () => {
+      // Act
+      const next = appendToHistory([], { type: "deal", at: "2026-08-22T00:00:00Z" });
+
+      // Assert
+      expect(next).toEqual([{ type: "deal", at: "2026-08-22T00:00:00Z" }]);
+    });
   });
 });
