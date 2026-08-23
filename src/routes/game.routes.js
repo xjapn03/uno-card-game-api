@@ -21,6 +21,7 @@ import {
   getTopCardHandler,
   getGameScoresHandler,
   getPlayerHandHandler,
+  getGameHistoryHandler,
 } from "../controllers/game.controller.js";
 import { authenticate } from "../middlewares/auth.middleware.js";
 
@@ -49,5 +50,6 @@ router.get("/:id/current-player", getCurrentPlayerHandler);
 router.get("/:id/top-card", getTopCardHandler);
 router.get("/:id/scores", getGameScoresHandler);
 router.get("/:id/hand", authenticate, getPlayerHandHandler);
+router.get("/:id/history", getGameHistoryHandler);
 
 export default router;

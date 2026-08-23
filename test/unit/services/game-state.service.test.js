@@ -43,6 +43,7 @@ const {
   getTopCard,
   getGameScores,
   getPlayerHand,
+  getGameHistory,
 } = await import("../../../src/services/game-state.service.js");
 
 describe("game-state.service", () => {
@@ -502,6 +503,62 @@ describe("game-state.service", () => {
 
       // Act
       const result = await getPlayerHand(99, 1);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(404);
+    });
+  });
+
+  describe("getGameHistory (Req. 10)", () => {
+    test("retorna el historial de movimientos de la partida en memoria", async () => {
+      // Arrange
+      const history = [
+        { type: "play", userId: 1, card: { color: "red", value: "5" }, at: "2026-08-22T00:00:00Z" },
+        { type: "draw", userId: 2, card: { color: "blue", value: "7" }, at: "2026-08-22T00:01:00Z" },
+      ];
+      findGameById.mockResolvedValue({ id: 2, status: "active" });
+      getState.mockReturnValue({ turnHistory: history });
+
+      // Act
+      const result = await getGameHistory(2);
+
+      // Assert
+      expect(result).toEqual({ success: true, data: { game_id: 2, turn_history: history } });
+    });
+
+    test("retorna historial vacio cuando la partida recien inicio", async () => {
+      // Arrange: el reparto inicializa el historial en []
+      findGameById.mockResolvedValue({ id: 2, status: "active" });
+      getState.mockReturnValue({ turnHistory: [] });
+
+      // Act
+      const result = await getGameHistory(2);
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(result.data.turn_history).toEqual([]);
+    });
+
+    test("retorna 409 cuando el juego no tiene una partida repartida", async () => {
+      // Arrange
+      findGameById.mockResolvedValue({ id: 2, status: "active" });
+      getState.mockReturnValue(null);
+
+      // Act
+      const result = await getGameHistory(2);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(409);
+    });
+
+    test("retorna 404 cuando el juego no existe", async () => {
+      // Arrange
+      findGameById.mockResolvedValue(null);
+
+      // Act
+      const result = await getGameHistory(99);
 
       // Assert
       expect(result.success).toBe(false);

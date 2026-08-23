@@ -26,6 +26,17 @@ export const saveState = (gameId, state) => {
 /** Devuelve el estado de un juego, o null si aun no existe. */
 export const getState = (gameId) => states.get(gameId) || null;
 
+/**
+ * Req. 10: agrega una entrada al historial de movimientos.
+ * PUSH INMUTABLE: crea un array NUEVO ([...history, entry]); no muta el
+ * original (mismo estilo inmutable del resto del proyecto). Los services la
+ * usan al componer el estado tras cada accion (jugar, robar, desafiar).
+ * @param {Array} history - historial actual del estado.
+ * @param {Object} entry - entrada { type, userId, card, at }.
+ * @returns {Array} historial nuevo con la entrada al final.
+ */
+export const appendToHistory = (history, entry) => [...history, entry];
+
 /** Vacia el estado global. Util para aislamiento entre tests. */
 export const resetState = () => {
   states.clear();

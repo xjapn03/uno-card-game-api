@@ -241,6 +241,13 @@
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
             "url": { "raw": "{{baseUrl}}/api/games/2/hand", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "hand"] }
           }
+        },
+        {
+          "name": "Get Game History (Req 10)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/games/2/history", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "history"] }
+          }
         }
       ]
     },

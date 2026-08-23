@@ -35,6 +35,7 @@ jest.unstable_mockModule("../../../src/services/game-state.service.js", () => ({
   getTopCard: jest.fn(),
   getGameScores: jest.fn(),
   getPlayerHand: jest.fn(),
+  getGameHistory: jest.fn(),
 }));
 
 jest.unstable_mockModule("../../../src/services/deck.service.js", () => ({
@@ -57,7 +58,7 @@ const { registerGame, listGames, getGame, editGame, removeGame } =
   await import("../../../src/services/game.service.js");
 const { createGameForUser, joinGame, setPlayerReady, startGame, leaveGame, endGame } =
   await import("../../../src/services/game-session.service.js");
-const { getGameStatus, getPlayersInGame, getCurrentPlayer, getTopCard, getGameScores, getPlayerHand } =
+const { getGameStatus, getPlayersInGame, getCurrentPlayer, getTopCard, getGameScores, getPlayerHand, getGameHistory } =
   await import("../../../src/services/game-state.service.js");
 const { dealCardsForGame } = await import("../../../src/services/deck.service.js");
 const { playCard, drawCard } = await import("../../../src/services/turn.service.js");
@@ -720,6 +721,47 @@ describe("games.controller (integracion)", () => {
 
       // Assert
       expect(response.status).toBe(401);
+    });
+  });
+
+  describe("GET /api/games/:id/history", () => {
+    test("retorna 200 con el historial de movimientos", async () => {
+      // Arrange
+      getGameHistory.mockResolvedValue({
+        success: true,
+        data: {
+          game_id: 2,
+          turn_history: [
+            { type: "play", userId: 1, card: { color: "red", value: "5" }, at: "2026-08-22T00:00:00Z" },
+          ],
+        },
+      });
+
+      // Act
+      const response = await request(app).get("/api/games/2/history");
+
+      // Assert
+      expect(getGameHistory).toHaveBeenCalledWith("2");
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        game_id: 2,
+        turn_history: [{ type: "play", userId: 1, card: { color: "red", value: "5" }, at: "2026-08-22T00:00:00Z" }],
+      });
+    });
+
+    test("retorna 409 cuando la partida no esta repartida", async () => {
+      // Arrange
+      getGameHistory.mockResolvedValue({
+        success: false,
+        statusCode: 409,
+        errors: ["Aun no se ha repartido el mazo de este juego."],
+      });
+
+      // Act
+      const response = await request(app).get("/api/games/2/history");
+
+      // Assert
+      expect(response.status).toBe(409);
     });
   });
 
