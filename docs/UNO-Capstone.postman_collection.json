@@ -150,6 +150,15 @@
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
             "url": { "raw": "{{baseUrl}}/api/games/1/end", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "end"] }
           }
+        },
+        {
+          "name": "Deal Cards (Req 1)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "body": { "mode": "raw", "raw": "{ \"cardsPerPlayer\": 7 }" },
+            "url": { "raw": "{{baseUrl}}/api/games/1/deal", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "deal"] }
+          }
         }
       ]
     },

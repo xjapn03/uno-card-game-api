@@ -138,6 +138,25 @@ El seed inserta IDs explicitos. Para evitar colisiones de secuencia en registros
 posteriores, el SQL cierra con `SELECT setval(...)` por cada tabla — sincroniza las
 secuencias de PostgreSQL al valor maximo real.
 
+### Estado de la partida en curso: memoria + snapshot final (Fase 2)
+
+El estado mutable de una partida activa (mano de cada jugador, mazo, pila de descarte,
+historial de turnos, turno actual) NO se persiste en PostgreSQL. Vive en memoria en
+`src/repositories/game-state.repository.js` (un `Map<gameId, state>`).
+
+**Por que memoria y no JSONB:**
+
+1. **Frecuencia:** cada jugada (Req. 2-7) lee y escribe este estado varias veces;
+   en memoria es O(1) y sin round-trip a la BD.
+2. **Vida corta:** la partida en curso no necesita sobrevivir a un reinicio del
+   servidor; solo interesa el RESULTADO final.
+3. **Simplicidad:** evita migraciones con columnas JSONB y su sincronizacion.
+4. **Coherencia:** los resultados finales YA se persisten en `games`, `scores` y
+   `cards` (historico) con los repositorios existentes.
+
+Es la unica excepcion a "repository = persistencia en BD": el repositorio sigue siendo
+la unica capa que conoce y manipula el estado, preservando la arquitectura de 3 capas.
+
 ---
 
 ## Ciclo de vida de una request
@@ -227,9 +246,15 @@ Postman. Todos los ejemplos detallados de request/response estan en
 | `POST` | `/games/:id/start` | Iniciar (solo creador, >= 2 players, todos ready) 🔒 | 200 / 401 / 403 / 409 |
 | `POST` | `/games/:id/leave` | Abandonar juego 🔒 | 200 / 401 / 404 / 409 |
 | `POST` | `/games/:id/end` | Finalizar (solo creador, juego activo) 🔒 | 200 / 401 / 403 / 409 |
+| `POST` | `/games/:id/deal` | Repartir cartas a los jugadores de un juego activo (Req. 1) 🔒 | 200 / 401 / 400 / 404 / 409 |
 
 Al unirse o crear juego, se auto-crea un perfil `Player` vinculado al usuario si no
 existe (`ensurePlayerForUser`).
+
+`POST /games/:id/deal` reparte `cardsPerPlayer` (default 7) cartas a cada jugador del
+juego usando `dealCardsRecursively` en `src/services/deck.service.js` (recursion). Crea
+el estado de la partida en memoria (mano, mazo, pila de descarte, historial y turno)
+para los requerimientos 1-12 de la Fase 2. Body opcional: `{ "cardsPerPlayer": 7 }`.
 
 ### Game State — `/api/games` (lectura publica)
 
@@ -459,8 +484,8 @@ frontends o llamadas entre backends, no para testear el propio servidor.
 
 ```bash
 npm test -- --coverage
-# 294 tests en 21 suites
-# Coverage: 97.74% statements
+# 340 tests en 25 suites
+# Coverage: 97.87% statements
 ```
 
 Jest genera `coverage/lcov.info`, consumido por **SonarCloud** en el pipeline de CI.
