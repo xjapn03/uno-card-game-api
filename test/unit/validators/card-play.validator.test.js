@@ -47,6 +47,16 @@ describe("card-play.validator (funcion pura)", () => {
       expect(isCardPlayable(card, topCard)).toBe(false);
     });
 
+    test("cualquier carta es jugable sobre un comodin en la pila (no se eligio color)", () => {
+      // Arrange: el comodin en la pila no fija un color en este alcance
+      const topCard = { color: "wild", value: "wild4" };
+
+      // Act / Assert: cualquier carta (no comodin) puede jugarse
+      expect(isCardPlayable({ color: "blue", value: "draw2" }, topCard)).toBe(true);
+      expect(isCardPlayable({ color: "green", value: "7" }, topCard)).toBe(true);
+      expect(isCardPlayable({ color: "wild", value: "wild" }, topCard)).toBe(true);
+    });
+
     test("es jugable cuando no hay carta superior (primer turno)", () => {
       // Arrange / Act / Assert
       expect(isCardPlayable({ color: "red", value: "3" }, null)).toBe(true);

@@ -197,6 +197,21 @@ describe("turn.service", () => {
       expect(result.errors).toContain("La carta no se puede jugar sobre la carta actual.");
     });
 
+    test("permite jugar cualquier carta cuando el comodin esta en la pila (fix wild)", async () => {
+      // Arrange: topCard es wild (en pila); el jugador 1 juega blue-7 (no comodin)
+      getState.mockReturnValue(
+        buildState({
+          discardPile: [{ color: "wild", value: "wild" }],
+        })
+      );
+
+      // Act
+      const result = await playCard(1, 1, { color: "blue", value: "7" });
+
+      // Assert
+      expect(result.success).toBe(true);
+    });
+
     test("el turno avanza en circulo (vuelve al primero cuando era el ultimo)", async () => {
       // Arrange: turno del jugador 2 (index 1) quien tiene green-3 y red-9
       getState.mockReturnValue(
