@@ -168,6 +168,14 @@
             "body": { "mode": "raw", "raw": "{ \"color\": \"red\", \"value\": \"5\" }" },
             "url": { "raw": "{{baseUrl}}/api/games/1/play", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "play"] }
           }
+        },
+        {
+          "name": "Draw Card (Req 3)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/games/1/draw", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "draw"] }
+          }
         }
       ]
     },
