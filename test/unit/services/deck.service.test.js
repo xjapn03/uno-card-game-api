@@ -21,6 +21,7 @@ const { saveState } = await import("../../../src/repositories/game-state.reposit
 
 const {
   buildStandardDeck,
+  shuffleDeck,
   dealCardsRecursively,
   dealCardsForGame,
 } = await import("../../../src/services/deck.service.js");
@@ -119,7 +120,41 @@ describe("deck.service", () => {
     });
   });
 
+  describe("shuffleDeck (funcion pura - Fisher-Yates)", () => {
+    test("devuelve el mismo multiconjunto de cartas, solo reordenadas", () => {
+      // Arrange
+      const deck = buildStandardDeck();
+      const sortedBefore = JSON.stringify(deck.map((c) => `${c.color}:${c.value}`).sort());
+
+      // Act
+      const shuffled = shuffleDeck(deck);
+
+      // Assert: mismas 108 cartas (mismo multiconjunto), entrada intacta
+      expect(shuffled).toHaveLength(108);
+      expect(JSON.stringify(shuffled.map((c) => `${c.color}:${c.value}`).sort())).toBe(sortedBefore);
+      expect(shuffled).not.toBe(deck); // array nuevo, no la misma referencia
+    });
+  });
+
   describe("dealCardsForGame (orquestacion con el Monad Either)", () => {
+    test("reparte mazos DIFERENTES en cada llamada (el mazo se baraja antes de repartir)", async () => {
+      // Arrange: mismo juego, mismos jugadores; el estado en memoria se reinicia
+      findGameById.mockResolvedValue({ id: 1, status: "active", title: "UNO" });
+      findPlayersByGame.mockResolvedValue([
+        { userId: 1, joinedAt: "2026-01-01" },
+        { userId: 2, joinedAt: "2026-01-02" },
+      ]);
+
+      // Act
+      await dealCardsForGame(1, { cardsPerPlayer: 7 });
+      const firstHands = JSON.stringify(saveState.mock.calls[0][1].hands);
+      await dealCardsForGame(1, { cardsPerPlayer: 7 });
+      const secondHands = JSON.stringify(saveState.mock.calls[1][1].hands);
+
+      // Assert: con un mazo barajado (Fisher-Yates) las manos casi nunca coinciden.
+      expect(secondHands).not.toBe(firstHands);
+    });
+
     test("reparte y persiste el estado cuando el juego esta activo", async () => {
       // Arrange
       findGameById.mockResolvedValue({ id: 1, status: "active", title: "UNO" });
