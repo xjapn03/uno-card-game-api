@@ -454,6 +454,15 @@ describe("turn.service", () => {
       expect(next.currentIndex).toBe(2); // 0 + 2
     });
 
+    test("Draw Two y Wild Draw Four saltan al siguiente jugador (Gap 3)", () => {
+      // Arrange
+      const state = threePlayerState();
+
+      // Act / Assert: avanza 2 (el siguiente roba y pierde el turno)
+      expect(endTurn(state, { color: "red", value: "draw2" }).currentIndex).toBe(2);
+      expect(endTurn(state, { color: "wild", value: "wild4" }).currentIndex).toBe(2);
+    });
+
     test("Reverse invierte la direccion y pasa al jugador anterior", () => {
       // Arrange
       const state = threePlayerState();
@@ -526,6 +535,68 @@ describe("turn.service", () => {
       expect(result.success).toBe(true);
       const saved = saveState.mock.calls[0][1];
       expect(saved.direction).toBe(-1);
+      expect(saved.currentIndex).toBe(2);
+    });
+
+    test("jugar Draw Two hace robar 2 cartas al siguiente jugador y lo salta (Gap 3)", async () => {
+      // Arrange: jugador 1 juega red-draw2; el siguiente (jugador 2, index 1)
+      // roba 2 y pierde el turno (el turno pasa al jugador 3).
+      getState.mockReturnValue(
+        threePlayerState({
+          deck: [
+            { color: "yellow", value: "2" },
+            { color: "green", value: "4" },
+          ],
+          hands: {
+            1: [
+              { color: "red", value: "draw2" },
+              { color: "yellow", value: "9" },
+            ],
+            2: [{ color: "green", value: "3" }],
+            3: [{ color: "blue", value: "7" }],
+          },
+        })
+      );
+
+      // Act
+      const result = await playCard(1, 1, { color: "red", value: "draw2" });
+
+      // Assert
+      expect(result.success).toBe(true);
+      const saved = saveState.mock.calls[0][1];
+      expect(saved.hands[2]).toHaveLength(3); // 1 original + 2 de penalidad
+      expect(saved.currentIndex).toBe(2); // el jugador 2 fue saltado
+      expect(saved.turnHistory.some((e) => e.type === "draw" && e.userId === 2)).toBe(true);
+    });
+
+    test("jugar Wild Draw Four hace robar 4 cartas al siguiente jugador (Gap 3)", async () => {
+      // Arrange
+      getState.mockReturnValue(
+        threePlayerState({
+          deck: [
+            { color: "yellow", value: "2" },
+            { color: "green", value: "4" },
+            { color: "blue", value: "1" },
+            { color: "red", value: "9" },
+          ],
+          hands: {
+            1: [
+              { color: "wild", value: "wild4" },
+              { color: "yellow", value: "9" },
+            ],
+            2: [{ color: "green", value: "3" }],
+            3: [{ color: "blue", value: "7" }],
+          },
+        })
+      );
+
+      // Act
+      const result = await playCard(1, 1, { color: "wild", value: "wild4" });
+
+      // Assert
+      expect(result.success).toBe(true);
+      const saved = saveState.mock.calls[0][1];
+      expect(saved.hands[2]).toHaveLength(5); // 1 original + 4 de penalidad
       expect(saved.currentIndex).toBe(2);
     });
   });
