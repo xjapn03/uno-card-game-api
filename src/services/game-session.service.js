@@ -17,6 +17,7 @@ import {
 } from "../repositories/player.repository.js";
 import { validateCreateGameData } from "../validators/game-session.validator.js";
 import { Either } from "../monads/either.monad.js";
+import { ok, fail, toContract } from "../monads/result.js";
 
 // Capa de logica de negocio de sesiones de juego: crear, unirse, listo,
 // iniciar, abandonar y finalizar un juego. Requiere el usuario autenticado.
@@ -29,23 +30,15 @@ import { Either } from "../monads/either.monad.js";
 // cortocircuita automaticamente el resto de la cadena y `fold` reconvierte
 // el Either al contrato { success, data, errors, statusCode } que ya
 // consume el controller. El comportamiento publico es identico.
-
-// Helpers del Either.
-const ok = (value) => Either.of(value);
-const fail = (statusCode, errors) => Either.left({ statusCode, errors });
+//
+// Los helpers ok/fail/toContract viven en src/monads/result.js y se comparten
+// con deck.service.js (DRY): cambiar el contrato HTTP = cambiar un solo archivo.
 
 // Reconoce el error de "juego no encontrado" (reutilizado por todos los flujos).
 const findGameOrFail = async (gameId) => {
   const game = await findGameById(gameId);
   return game ? ok(game) : fail(404, ["Juego no encontrado."]);
 };
-
-// Convierte el Either final de vuelta al contrato del service.
-const toContract = (either) =>
-  either.fold(
-    (failure) => ({ success: false, statusCode: failure.statusCode, errors: failure.errors }),
-    (data) => ({ success: true, data })
-  );
 
 // Garantiza que el usuario tenga un perfil de Player asociado.
 const ensurePlayerForUser = async (user) => {
