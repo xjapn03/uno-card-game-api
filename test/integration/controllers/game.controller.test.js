@@ -40,6 +40,10 @@ jest.unstable_mockModule("../../../src/services/deck.service.js", () => ({
   dealCardsForGame: jest.fn(),
 }));
 
+jest.unstable_mockModule("../../../src/services/turn.service.js", () => ({
+  playCard: jest.fn(),
+}));
+
 const { verify } = await import("jsonwebtoken");
 const { isTokenBlacklisted } = await import("../../../src/repositories/blacklisted-token.repository.js");
 const { registerGame, listGames, getGame, editGame, removeGame } =
@@ -49,6 +53,7 @@ const { createGameForUser, joinGame, setPlayerReady, startGame, leaveGame, endGa
 const { getGameStatus, getPlayersInGame, getCurrentPlayer, getTopCard, getGameScores } =
   await import("../../../src/services/game-state.service.js");
 const { dealCardsForGame } = await import("../../../src/services/deck.service.js");
+const { playCard } = await import("../../../src/services/turn.service.js");
 const { app } = await import("../../../src/app.js");
 
 const validToken = () => {
@@ -351,6 +356,60 @@ describe("games.controller (integracion)", () => {
 
       // Assert
       expect(response.status).toBe(409);
+    });
+  });
+
+  describe("POST /api/games/:id/play", () => {
+    test("retorna 200 cuando el jugador autenticado juega una carta valida", async () => {
+      // Arrange
+      playCard.mockResolvedValue({ success: true, data: { message: "Card played successfully" } });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/play")
+        .set("Authorization", validToken())
+        .send({ color: "red", value: "5" });
+
+      // Assert
+      expect(playCard).toHaveBeenCalledWith(
+        "1",
+        1,
+        { color: "red", value: "5" }
+      );
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ message: "Card played successfully" });
+    });
+
+    test("retorna 400 cuando la carta no es valida sobre la carta actual", async () => {
+      // Arrange
+      playCard.mockResolvedValue({
+        success: false,
+        statusCode: 400,
+        errors: ["La carta no se puede jugar sobre la carta actual."],
+      });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/play")
+        .set("Authorization", validToken())
+        .send({ color: "blue", value: "7" });
+
+      // Assert
+      expect(response.status).toBe(400);
+    });
+
+    test("retorna 403 cuando no es el turno del jugador", async () => {
+      // Arrange
+      playCard.mockResolvedValue({ success: false, statusCode: 403, errors: ["No es tu turno."] });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/play")
+        .set("Authorization", validToken())
+        .send({ color: "red", value: "5" });
+
+      // Assert
+      expect(response.status).toBe(403);
     });
   });
 
