@@ -137,7 +137,7 @@ const findGameOrFail = async (gameId) => {
  */
 export const dealCardsForGame = async (
   gameId,
-  { cardsPerPlayer = 7, deck = buildStandardDeck() } = {}
+  { cardsPerPlayer = 7, deck = shuffleDeck(buildStandardDeck()) } = {}
 ) => {
   const result = await Either.pipe(
     ok(gameId),
