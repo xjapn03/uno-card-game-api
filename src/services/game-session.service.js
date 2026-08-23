@@ -16,10 +16,36 @@ import {
   findPlayerByUserId,
 } from "../repositories/player.repository.js";
 import { validateCreateGameData } from "../validators/game-session.validator.js";
+import { Either } from "../monads/either.monad.js";
 
 // Capa de logica de negocio de sesiones de juego: crear, unirse, listo,
 // iniciar, abandonar y finalizar un juego. Requiere el usuario autenticado.
 // La validacion pura vive en src/validators/.
+//
+// REFACTOR (Actividad 2 - Functor/Monad):
+// Las guardas repetitivas del tipo
+//   if (!game) return { success: false, statusCode: 404, errors };
+// se reescribieron como una pipeline del Monad Either. El Left de cada paso
+// cortocircuita automaticamente el resto de la cadena y `fold` reconvierte
+// el Either al contrato { success, data, errors, statusCode } que ya
+// consume el controller. El comportamiento publico es identico.
+
+// Helpers del Either.
+const ok = (value) => Either.of(value);
+const fail = (statusCode, errors) => Either.left({ statusCode, errors });
+
+// Reconoce el error de "juego no encontrado" (reutilizado por todos los flujos).
+const findGameOrFail = async (gameId) => {
+  const game = await findGameById(gameId);
+  return game ? ok(game) : fail(404, ["Juego no encontrado."]);
+};
+
+// Convierte el Either final de vuelta al contrato del service.
+const toContract = (either) =>
+  either.fold(
+    (failure) => ({ success: false, statusCode: failure.statusCode, errors: failure.errors }),
+    (data) => ({ success: true, data })
+  );
 
 // Garantiza que el usuario tenga un perfil de Player asociado.
 const ensurePlayerForUser = async (user) => {
@@ -34,132 +60,141 @@ const ensurePlayerForUser = async (user) => {
 };
 
 export const createGameForUser = async (gameData, user) => {
-  const { isValid, errors } = validateCreateGameData(gameData);
-  if (!isValid) {
-    return { success: false, statusCode: 400, errors };
-  }
+  const result = await Either.pipe(
+    Either.fromValidation(validateCreateGameData(gameData), 400),
+    async () => createGame({ ...gameData, creatorId: user.userId }),
+    async (game) => {
+      await ensurePlayerForUser(user);
+      await addPlayerToGame(game.id, user.userId);
+      return ok({ message: "Game created successfully", game_id: game.id });
+    }
+  );
 
-  const game = await createGame({ ...gameData, creatorId: user.userId });
-
-  await ensurePlayerForUser(user);
-  await addPlayerToGame(game.id, user.userId);
-
-  return {
-    success: true,
-    data: { message: "Game created successfully", game_id: game.id },
-  };
+  return toContract(result);
 };
 
 export const joinGame = async (gameId, user) => {
-  const game = await findGameById(gameId);
-  if (!game) {
-    return { success: false, statusCode: 404, errors: ["Juego no encontrado."] };
-  }
+  const result = await Either.pipe(
+    ok(gameId),
+    findGameOrFail,
+    async (game) =>
+      game.status === "waiting"
+        ? ok(game)
+        : fail(409, ["El juego no acepta nuevos jugadores."]),
+    async (game) => {
+      const playersInGame = await countPlayersInGame(gameId);
+      return playersInGame < game.maxPlayers
+        ? ok(game)
+        : fail(409, ["El juego esta lleno."]);
+    },
+    async (game) => {
+      const participation = await findParticipation(user.userId, gameId);
+      return participation
+        ? fail(409, ["El usuario ya esta en el juego."])
+        : ok(game);
+    },
+    async () => {
+      await ensurePlayerForUser(user);
+      await addPlayerToGame(gameId, user.userId);
+      return ok({ message: "User joined the game successfully" });
+    }
+  );
 
-  if (game.status !== "waiting") {
-    return {
-      success: false,
-      statusCode: 409,
-      errors: ["El juego no acepta nuevos jugadores."],
-    };
-  }
-
-  const playersInGame = await countPlayersInGame(gameId);
-  if (playersInGame >= game.maxPlayers) {
-    return { success: false, statusCode: 409, errors: ["El juego esta lleno."] };
-  }
-
-  const participation = await findParticipation(user.userId, gameId);
-  if (participation) {
-    return { success: false, statusCode: 409, errors: ["El usuario ya esta en el juego."] };
-  }
-
-  await ensurePlayerForUser(user);
-  await addPlayerToGame(gameId, user.userId);
-
-  return { success: true, data: { message: "User joined the game successfully" } };
+  return toContract(result);
 };
 
 export const setPlayerReady = async (gameId, user) => {
-  const game = await findGameById(gameId);
-  if (!game) {
-    return { success: false, statusCode: 404, errors: ["Juego no encontrado."] };
-  }
+  const result = await Either.pipe(
+    ok(gameId),
+    findGameOrFail,
+    async () => {
+      const participation = await findParticipation(user.userId, gameId);
+      return participation
+        ? ok(participation)
+        : fail(404, ["El usuario no esta en el juego."]);
+    },
+    async () => {
+      await markPlayerReady(gameId, user.userId);
+      return ok({ message: "Player ready" });
+    }
+  );
 
-  const participation = await findParticipation(user.userId, gameId);
-  if (!participation) {
-    return { success: false, statusCode: 404, errors: ["El usuario no esta en el juego."] };
-  }
-
-  await markPlayerReady(gameId, user.userId);
-
-  return { success: true, data: { message: "Player ready" } };
+  return toContract(result);
 };
 
 export const startGame = async (gameId, user) => {
-  const game = await findGameById(gameId);
-  if (!game) {
-    return { success: false, statusCode: 404, errors: ["Juego no encontrado."] };
-  }
+  const result = await Either.pipe(
+    ok(gameId),
+    findGameOrFail,
+    async (game) =>
+      game.creatorId === user.userId
+        ? ok(game)
+        : fail(403, ["Solo el creador puede iniciar el juego."]),
+    async (game) =>
+      game.status === "waiting"
+        ? ok(game)
+        : fail(409, ["El juego no esta en estado waiting."]),
+    async () => {
+      const playersInGame = await countPlayersInGame(gameId);
+      return playersInGame >= 2
+        ? ok(playersInGame)
+        : fail(409, ["Se necesitan al menos 2 jugadores."]);
+    },
+    async () => {
+      const allReady = await areAllPlayersReady(gameId);
+      return allReady
+        ? ok(true)
+        : fail(409, ["No todos los jugadores estan listos."]);
+    },
+    async () => {
+      await updateGameById(gameId, { status: "active" });
+      return ok({ message: "Game started successfully" });
+    }
+  );
 
-  if (game.creatorId !== user.userId) {
-    return { success: false, statusCode: 403, errors: ["Solo el creador puede iniciar el juego."] };
-  }
-
-  if (game.status !== "waiting") {
-    return { success: false, statusCode: 409, errors: ["El juego no esta en estado waiting."] };
-  }
-
-  const playersInGame = await countPlayersInGame(gameId);
-  if (playersInGame < 2) {
-    return { success: false, statusCode: 409, errors: ["Se necesitan al menos 2 jugadores."] };
-  }
-
-  const allReady = await areAllPlayersReady(gameId);
-  if (!allReady) {
-    return { success: false, statusCode: 409, errors: ["No todos los jugadores estan listos."] };
-  }
-
-  await updateGameById(gameId, { status: "active" });
-
-  return { success: true, data: { message: "Game started successfully" } };
+  return toContract(result);
 };
 
 export const leaveGame = async (gameId, user) => {
-  const game = await findGameById(gameId);
-  if (!game) {
-    return { success: false, statusCode: 404, errors: ["Juego no encontrado."] };
-  }
+  const result = await Either.pipe(
+    ok(gameId),
+    findGameOrFail,
+    async (game) =>
+      game.status === "finished"
+        ? fail(409, ["No se puede abandonar un juego finalizado."])
+        : ok(game),
+    async () => {
+      const participation = await findParticipation(user.userId, gameId);
+      return participation
+        ? ok(participation)
+        : fail(404, ["El usuario no esta en el juego."]);
+    },
+    async () => {
+      await removePlayerFromGame(gameId, user.userId);
+      return ok({ message: "User left the game successfully" });
+    }
+  );
 
-  if (game.status === "finished") {
-    return { success: false, statusCode: 409, errors: ["No se puede abandonar un juego finalizado."] };
-  }
-
-  const participation = await findParticipation(user.userId, gameId);
-  if (!participation) {
-    return { success: false, statusCode: 404, errors: ["El usuario no esta en el juego."] };
-  }
-
-  await removePlayerFromGame(gameId, user.userId);
-
-  return { success: true, data: { message: "User left the game successfully" } };
+  return toContract(result);
 };
 
 export const endGame = async (gameId, user) => {
-  const game = await findGameById(gameId);
-  if (!game) {
-    return { success: false, statusCode: 404, errors: ["Juego no encontrado."] };
-  }
+  const result = await Either.pipe(
+    ok(gameId),
+    findGameOrFail,
+    async (game) =>
+      game.creatorId === user.userId
+        ? ok(game)
+        : fail(403, ["Solo el creador puede finalizar el juego."]),
+    async (game) =>
+      game.status === "active"
+        ? ok(game)
+        : fail(409, ["El juego no esta en progreso."]),
+    async () => {
+      await updateGameById(gameId, { status: "finished" });
+      return ok({ message: "Game ended successfully" });
+    }
+  );
 
-  if (game.creatorId !== user.userId) {
-    return { success: false, statusCode: 403, errors: ["Solo el creador puede finalizar el juego."] };
-  }
-
-  if (game.status !== "active") {
-    return { success: false, statusCode: 409, errors: ["El juego no esta en progreso."] };
-  }
-
-  await updateGameById(gameId, { status: "finished" });
-
-  return { success: true, data: { message: "Game ended successfully" } };
+  return toContract(result);
 };
