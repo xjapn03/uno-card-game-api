@@ -247,6 +247,7 @@ Postman. Todos los ejemplos detallados de request/response estan en
 | `POST` | `/games/:id/leave` | Abandonar juego 🔒 | 200 / 401 / 404 / 409 |
 | `POST` | `/games/:id/end` | Finalizar (solo creador, juego activo) 🔒 | 200 / 401 / 403 / 409 |
 | `POST` | `/games/:id/deal` | Repartir cartas a los jugadores de un juego activo (Req. 1) 🔒 | 200 / 401 / 400 / 404 / 409 |
+| `POST` | `/games/:id/play` | Jugar una carta válida (Req. 2) 🔒 | 200 / 401 / 400 / 403 / 409 |
 
 Al unirse o crear juego, se auto-crea un perfil `Player` vinculado al usuario si no
 existe (`ensurePlayerForUser`).
@@ -255,6 +256,13 @@ existe (`ensurePlayerForUser`).
 juego usando `dealCardsRecursively` en `src/services/deck.service.js` (recursion). Crea
 el estado de la partida en memoria (mano, mazo, pila de descarte, historial y turno)
 para los requerimientos 1-12 de la Fase 2. Body opcional: `{ "cardsPerPlayer": 7 }`.
+
+`POST /games/:id/play` recibe `{ "color": "red", "value": "5" }` y valida la jugada con
+`isCardPlayable` (`src/validators/card-play.validator.js`, función pura): debe coincidir
+color, número o símbolo con la carta superior, o ser comodín. Solo juega el jugador en
+turno (403 si no), solo cartas que tiene en la mano (400 si no) y solo sobre una partida
+ya repartida (409). Al jugar, la carta pasa al descarte y el turno avanza
+(`src/services/turn.service.js`).
 
 ### Game State — `/api/games` (lectura publica)
 
@@ -484,7 +492,7 @@ frontends o llamadas entre backends, no para testear el propio servidor.
 
 ```bash
 npm test -- --coverage
-# 340 tests en 25 suites
+# 355 tests en 27 suites
 # Coverage: 97.87% statements
 ```
 
