@@ -36,6 +36,10 @@ jest.unstable_mockModule("../../../src/services/game-state.service.js", () => ({
   getGameScores: jest.fn(),
 }));
 
+jest.unstable_mockModule("../../../src/services/deck.service.js", () => ({
+  dealCardsForGame: jest.fn(),
+}));
+
 const { verify } = await import("jsonwebtoken");
 const { isTokenBlacklisted } = await import("../../../src/repositories/blacklisted-token.repository.js");
 const { registerGame, listGames, getGame, editGame, removeGame } =
@@ -44,6 +48,7 @@ const { createGameForUser, joinGame, setPlayerReady, startGame, leaveGame, endGa
   await import("../../../src/services/game-session.service.js");
 const { getGameStatus, getPlayersInGame, getCurrentPlayer, getTopCard, getGameScores } =
   await import("../../../src/services/game-state.service.js");
+const { dealCardsForGame } = await import("../../../src/services/deck.service.js");
 const { app } = await import("../../../src/app.js");
 
 const validToken = () => {
@@ -292,6 +297,60 @@ describe("games.controller (integracion)", () => {
 
       // Assert
       expect(response.status).toBe(403);
+    });
+  });
+
+  describe("POST /api/games/:id/deal", () => {
+    test("retorna 200 con el mensaje cuando el usuario autenticado reparte cartas", async () => {
+      // Arrange
+      dealCardsForGame.mockResolvedValue({
+        success: true,
+        data: { message: "Cards dealt successfully", players_dealt: 2, cards_per_player: 7 },
+      });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/deal")
+        .set("Authorization", validToken());
+
+      // Assert
+      expect(dealCardsForGame).toHaveBeenCalledWith("1", {});
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        message: "Cards dealt successfully",
+        players_dealt: 2,
+        cards_per_player: 7,
+      });
+    });
+
+    test("retorna 404 cuando el juego no existe", async () => {
+      // Arrange
+      dealCardsForGame.mockResolvedValue({ success: false, statusCode: 404, errors: ["Juego no encontrado."] });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/99/deal")
+        .set("Authorization", validToken());
+
+      // Assert
+      expect(response.status).toBe(404);
+    });
+
+    test("retorna 409 cuando el juego no esta activo", async () => {
+      // Arrange
+      dealCardsForGame.mockResolvedValue({
+        success: false,
+        statusCode: 409,
+        errors: ["El juego no esta en estado active para repartir cartas."],
+      });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/deal")
+        .set("Authorization", validToken());
+
+      // Assert
+      expect(response.status).toBe(409);
     });
   });
 
