@@ -159,6 +159,15 @@
             "body": { "mode": "raw", "raw": "{ \"cardsPerPlayer\": 7 }" },
             "url": { "raw": "{{baseUrl}}/api/games/1/deal", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "deal"] }
           }
+        },
+        {
+          "name": "Play Card (Req 2)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "body": { "mode": "raw", "raw": "{ \"color\": \"red\", \"value\": \"5\" }" },
+            "url": { "raw": "{{baseUrl}}/api/games/1/play", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "play"] }
+          }
         }
       ]
     },
