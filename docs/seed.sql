@@ -105,18 +105,22 @@ INSERT INTO "players" ("id", "name", "age", "email", "userId", "createdAt", "upd
   (2, 'Bob',    30, 'bob@uno.com',    2, NOW(), NOW()),
   (3, 'Carlos', 25, 'carlos@uno.com', 3, NOW(), NOW());
 
--- Juegos: 1 en espera (3 jugadores), 2 activo (2 jugadores) ---------------------
+-- Juegos: 1 en espera (3 jugadores), 2 activo (3 jugadores) ---------------------
 INSERT INTO "games" ("id", "title", "status", "maxPlayers", "creatorId", "createdAt", "updatedAt") VALUES
   (1, 'UNO Party',   'waiting', 4, 1, NOW(), NOW()),
   (2, 'Uno Clasico', 'active',  4, 1, NOW(), NOW());
 
--- Participaciones: juego 1 (alice, bob, carlos) | juego 2 (alice, bob) ----------
+-- Participaciones: juego 1 (alice, bob, carlos) | juego 2 (alice, bob, carlos) --
+-- Juego 2 con 3 jugadores: el reparto (Req. 1) y los efectos de turno
+-- (Skip/Reverse, Req. 6) se prueban mejor con 3. El orden de turno en memoria
+-- es el orden de insercion (PK) -> alice (1), bob (2), carlos (3).
 INSERT INTO "game_players" ("id", "gameId", "userId", "isReady", "joinedAt", "createdAt", "updatedAt") VALUES
   (1, 1, 1, FALSE, NOW() - INTERVAL '10 minutes', NOW(), NOW()),
   (2, 1, 2, TRUE,  NOW() - INTERVAL '8 minutes',  NOW(), NOW()),
   (3, 1, 3, FALSE, NOW() - INTERVAL '6 minutes',  NOW(), NOW()),
   (4, 2, 1, TRUE,  NOW() - INTERVAL '5 minutes',  NOW(), NOW()),
-  (5, 2, 2, TRUE,  NOW() - INTERVAL '3 minutes',  NOW(), NOW());
+  (5, 2, 2, TRUE,  NOW() - INTERVAL '3 minutes',  NOW(), NOW()),
+  (6, 2, 3, TRUE,  NOW() - INTERVAL '1 minutes',  NOW(), NOW());
 
 -- Cartas del juego 2 (la ultima por id = carta superior de descartes) -----------
 INSERT INTO "cards" ("id", "color", "value", "gameId", "createdAt", "updatedAt") VALUES
