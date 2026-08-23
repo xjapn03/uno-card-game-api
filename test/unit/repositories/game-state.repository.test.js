@@ -48,6 +48,15 @@ describe("game-state.repository (estado en memoria)", () => {
     expect(getState(1)).toEqual({ hands: { 1: ["green-3"] } });
   });
 
+  test("normaliza la clave: guardar con numero y leer con string (o viceversa)", () => {
+    // Arrange: socket.io puede pasar el numero 2; HTTP el string "2"
+    saveState(2, { hands: { 1: ["red-1"] } });
+
+    // Act / Assert: ambas formas leen el mismo estado
+    expect(getState("2")).toEqual({ hands: { 1: ["red-1"] } });
+    expect(getState(2)).toEqual({ hands: { 1: ["red-1"] } });
+  });
+
   describe("appendToHistory (push inmutable - Req. 10)", () => {
     test("agrega una entrada al final creando un array NUEVO (no muta el original)", () => {
       // Arrange

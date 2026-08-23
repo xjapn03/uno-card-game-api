@@ -355,6 +355,33 @@ UNO, desafiar) agrega una entrada con `appendToHistory` en
 `src/repositories/game-state.repository.js` (push inmutable: crea un array nuevo, no
 muta el original). El historial inicia vacío tras el reparto.
 
+### WebSockets (Req. 12) — multijugador en tiempo real
+
+`src/sockets/index.js` crea el servidor de **socket.io** sobre el mismo `httpServer` de
+Express (se eligió socket.io por sus salas, middleware de auth y `fetchSockets`). La
+conexión exige un token en el handshake (`{ auth: { token } }`), verificado con
+`verifyToken` (la misma lógica JWT del HTTP, DRY). `src/sockets/game.socket.js` solo
+**traduce eventos WS a los services** (DIP, como un controller HTTP).
+
+| Evento (cliente → servidor) | Payload | Efecto |
+|---|---|---|
+| `join` | `gameId` | Se une a la sala `game:gameId`; emite `joined` y `player-joined` a la sala |
+| `deal` | `{ gameId, options }` | Reparte cartas (Req. 1) → `cards-dealt` a la sala |
+| `play-card` | `{ gameId, card }` | Juega una carta (Req. 2/6/7) → `card-played` a la sala |
+| `draw-card` | `gameId` | Roba carta (Req. 3) → `card-drawn` a la sala |
+| `say-uno` | `gameId` | Dice UNO (Req. 4) → `uno-said` a la sala |
+| `challenge-uno` | `{ gameId, challengedUserId }` | Desafía (Req. 5) → `uno-challenged` a la sala |
+
+Si un service falla, se emite `error` **solo** al socket emisor (con `statusCode` y
+`errors`). El broadcast usa `notifyRoom` con `Promise.allSettled` (concurrencia: un
+cliente lento no bloquea al resto).
+
+```js
+const socket = io("http://localhost:3000", { auth: { token: "<access_token>" } });
+socket.emit("join", 2);
+socket.on("card-played", (payload) => console.log(payload));
+```
+
 ### Cards — `/api/cards`
 
 | Metodo | Ruta | Descripcion | Status |
@@ -569,8 +596,8 @@ frontends o llamadas entre backends, no para testear el propio servidor.
 
 ```bash
 npm test -- --coverage
-# 436 tests en 30 suites (con Req 10 y Req 11 mergeados)
-# Coverage: 98.10% statements
+# 448 tests en 32 suites
+# Coverage: 98.22% statements
 ```
 
 Jest genera `coverage/lcov.info`, consumido por **SonarCloud** en el pipeline de CI.
