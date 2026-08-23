@@ -11,6 +11,7 @@
 import { getState, saveState } from "../repositories/game-state.repository.js";
 import { isCardPlayable } from "../validators/card-play.validator.js";
 import { shuffleDeck } from "./deck.service.js";
+import { checkAndFinishGame } from "./game-status.service.js";
 import { Either } from "../monads/either.monad.js";
 import { ok, fail, toContract } from "../monads/result.js";
 
@@ -103,7 +104,7 @@ export const playCard = async (gameId, userId, cardPlayed) => {
         : fail(400, ["La carta no se puede jugar sobre la carta actual."]);
     },
     // paso 5: aplicar el efecto de la jugada (composicion inmutable de estado).
-    ({ state, newHand }) => {
+    async ({ state, newHand }) => {
       // Estado tras jugar la carta, ANTES de avanzar el turno.
       const afterPlay = {
         ...state,
@@ -117,6 +118,19 @@ export const playCard = async (gameId, userId, cardPlayed) => {
           { type: "play", userId, card: cardPlayed, at: new Date().toISOString() },
         ],
       };
+
+      // Req. 7: si el jugador se quedo sin cartas, la partida TERMINA aqui.
+      // checkAndFinishGame detecta al ganador (generador), persiste games.status
+      // = "finished" + el score en la BD y guarda el estado final.
+      if ((afterPlay.hands[userId] || []).length === 0) {
+        const { gameOver, winnerId, total } = await checkAndFinishGame(gameId, afterPlay);
+        return ok({
+          message: "Card played successfully",
+          game_over: gameOver,
+          winner: winnerId,
+          score: total,
+        });
+      }
 
       // Req. 6: el fin de turno lo calcula endTurn (pura), aplicando los
       // efectos Skip/Reverse segun la carta jugada. Sin duplicar la logica.
