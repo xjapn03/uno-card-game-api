@@ -34,6 +34,7 @@ jest.unstable_mockModule("../../../src/services/game-state.service.js", () => ({
   getCurrentPlayer: jest.fn(),
   getTopCard: jest.fn(),
   getGameScores: jest.fn(),
+  getPlayerHand: jest.fn(),
 }));
 
 jest.unstable_mockModule("../../../src/services/deck.service.js", () => ({
@@ -56,7 +57,7 @@ const { registerGame, listGames, getGame, editGame, removeGame } =
   await import("../../../src/services/game.service.js");
 const { createGameForUser, joinGame, setPlayerReady, startGame, leaveGame, endGame } =
   await import("../../../src/services/game-session.service.js");
-const { getGameStatus, getPlayersInGame, getCurrentPlayer, getTopCard, getGameScores } =
+const { getGameStatus, getPlayersInGame, getCurrentPlayer, getTopCard, getGameScores, getPlayerHand } =
   await import("../../../src/services/game-state.service.js");
 const { dealCardsForGame } = await import("../../../src/services/deck.service.js");
 const { playCard, drawCard } = await import("../../../src/services/turn.service.js");
@@ -664,6 +665,61 @@ describe("games.controller (integracion)", () => {
 
       // Assert
       expect(response.status).toBe(404);
+    });
+  });
+
+  describe("GET /api/games/:id/hand", () => {
+    test("retorna 200 con la mano del usuario autenticado", async () => {
+      // Arrange
+      getPlayerHand.mockResolvedValue({
+        success: true,
+        data: {
+          game_id: 2,
+          user_id: 1,
+          count: 2,
+          hand: [{ color: "red", value: "5" }, { color: "blue", value: "7" }],
+        },
+      });
+
+      // Act
+      const response = await request(app)
+        .get("/api/games/2/hand")
+        .set("Authorization", validToken());
+
+      // Assert: usa SIEMPRE req.user.userId (1), ignora cualquier body/query.
+      expect(getPlayerHand).toHaveBeenCalledWith("2", 1);
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        game_id: 2,
+        user_id: 1,
+        count: 2,
+        hand: [{ color: "red", value: "5" }, { color: "blue", value: "7" }],
+      });
+    });
+
+    test("retorna 404 cuando el jugador no participa en el juego", async () => {
+      // Arrange
+      getPlayerHand.mockResolvedValue({
+        success: false,
+        statusCode: 404,
+        errors: ["El jugador no participa en este juego."],
+      });
+
+      // Act
+      const response = await request(app)
+        .get("/api/games/2/hand")
+        .set("Authorization", validToken());
+
+      // Assert
+      expect(response.status).toBe(404);
+    });
+
+    test("retorna 401 sin token", async () => {
+      // Act
+      const response = await request(app).get("/api/games/2/hand");
+
+      // Assert
+      expect(response.status).toBe(401);
     });
   });
 
