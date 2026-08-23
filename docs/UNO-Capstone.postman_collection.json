@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "UNO Capstone API",
-    "description": "Coleccion de la API de UNO Capstone. Incluye endpoints de Players, Games, Game Sessions, Game State, Cards, Scores y Auth. Datos de prueba: usuarios alice/bob/carlos con password 'password123', juegos 1 (waiting) y 2 (active), cartas y scores del juego 2. Al levantar con npm run dev y DB_SEED=true, la base se trunca, recrea y siembra con estos datos.",
+    "description": "Coleccion de la API de UNO Capstone. Incluye endpoints de Players, Games, Game Sessions, Game State, Cards, Scores y Auth. Datos de prueba: usuarios alice/bob/carlos con password 'password123', juegos 1 (waiting) y 2 (active con 3 jugadores: alice, bob, carlos), cartas y scores del juego 2. FLUJO UNO (Req. 1-7): usar el juego 2 (active) -> login como alice (primer turno), bob y carlos; ejecutar Deal Cards, luego Play/Draw/Uno/Challenge. Al levantar con npm run dev y DB_SEED=true, la base se trunca, recrea y siembra con estos datos.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -157,7 +157,7 @@
             "method": "POST",
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
             "body": { "mode": "raw", "raw": "{ \"cardsPerPlayer\": 7 }" },
-            "url": { "raw": "{{baseUrl}}/api/games/1/deal", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "deal"] }
+            "url": { "raw": "{{baseUrl}}/api/games/2/deal", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "deal"] }
           }
         },
         {
@@ -166,7 +166,7 @@
             "method": "POST",
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
             "body": { "mode": "raw", "raw": "{ \"color\": \"red\", \"value\": \"5\" }" },
-            "url": { "raw": "{{baseUrl}}/api/games/1/play", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "play"] }
+            "url": { "raw": "{{baseUrl}}/api/games/2/play", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "play"] }
           }
         },
         {
@@ -174,7 +174,7 @@
           "request": {
             "method": "POST",
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
-            "url": { "raw": "{{baseUrl}}/api/games/1/draw", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "draw"] }
+            "url": { "raw": "{{baseUrl}}/api/games/2/draw", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "draw"] }
           }
         },
         {
@@ -182,7 +182,7 @@
           "request": {
             "method": "POST",
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
-            "url": { "raw": "{{baseUrl}}/api/games/1/uno", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "uno"] }
+            "url": { "raw": "{{baseUrl}}/api/games/2/uno", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "uno"] }
           }
         },
         {
@@ -191,7 +191,7 @@
             "method": "POST",
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
             "body": { "mode": "raw", "raw": "{ \"challengedUserId\": 2 }" },
-            "url": { "raw": "{{baseUrl}}/api/games/1/challenge-uno", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "challenge-uno"] }
+            "url": { "raw": "{{baseUrl}}/api/games/2/challenge-uno", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "challenge-uno"] }
           }
         }
       ]
@@ -358,10 +358,28 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"example_user\",\n  \"password\": \"password123\"\n}"
+              "raw": "{\n  \"username\": \"alice\",\n  \"password\": \"password123\"\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
-          }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.access_token) {",
+                  "  pm.collectionVariables.set(\"accessToken\", json.access_token);",
+                  "  pm.test(\"Token capturado y guardado en accessToken\", () => pm.expect(pm.collectionVariables.get(\"accessToken\")).to.not.be.empty);",
+                  "} else {",
+                  "  pm.test(\"Login exitoso (se esperaba access_token)\", () => pm.expect.fail(\"No se recibio access_token: \" + JSON.stringify(json)));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
         },
         {
           "name": "Logout User",
