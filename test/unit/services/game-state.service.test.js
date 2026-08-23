@@ -47,7 +47,9 @@ const {
 
 describe("game-state.service", () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    // resetAllMocks (no clearAllMocks): tambien resetea mockReturnValue de
+    // getState, evitando que el estado en memoria "se filtre" entre tests.
+    jest.resetAllMocks();
   });
 
   describe("getGameStatus", () => {
@@ -206,6 +208,26 @@ describe("game-state.service", () => {
       });
     });
 
+    test("con partida en memoria retorna el jugador en turno REAL (Gap 4)", async () => {
+      // Arrange: el estado en memoria dice que el turno es del jugador 2 (index 1)
+      findGameById.mockResolvedValue({ id: 2, status: "active" });
+      getState.mockReturnValue({
+        playersOrder: [1, 2, 3],
+        currentIndex: 1,
+        discardPile: [],
+      });
+      findUserById.mockResolvedValue({ id: 2, username: "bob" });
+
+      // Act
+      const result = await getCurrentPlayer(2);
+
+      // Assert: usa el estado en memoria, no joinedAt de la BD
+      expect(result).toEqual({
+        success: true,
+        data: { game_id: 2, current_player: "bob" },
+      });
+    });
+
     test("retorna current_player null cuando no hay jugadores", async () => {
       // Arrange
       findGameById.mockResolvedValue({ id: 2, status: "active" });
@@ -263,6 +285,26 @@ describe("game-state.service", () => {
       expect(result).toEqual({
         success: true,
         data: { game_id: 2, top_card: null },
+      });
+    });
+
+    test("con partida en memoria retorna la carta superior REAL (Gap 4)", async () => {
+      // Arrange: el estado en memoria tiene la pila de descarte real
+      findGameById.mockResolvedValue({ id: 2, status: "active" });
+      getState.mockReturnValue({
+        playersOrder: [1, 2],
+        currentIndex: 0,
+        discardPile: [{ color: "blue", value: "7" }, { color: "yellow", value: "3" }],
+      });
+
+      // Act
+      const result = await getTopCard(2);
+
+      // Assert: la ultima de la pila en memoria, NO la tabla DB historica
+      expect(findLatestCardByGame).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        success: true,
+        data: { game_id: 2, top_card: { color: "yellow", value: "3" } },
       });
     });
 

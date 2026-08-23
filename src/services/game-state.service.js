@@ -75,6 +75,17 @@ export const getCurrentPlayer = async (gameId) => {
   const game = await findGameById(gameId);
   if (!game) return gameNotFound();
 
+  // Gap 4: si hay partida en memoria, el jugador real es playersOrder[currentIndex].
+  const memory = getState(gameId);
+  if (memory) {
+    const currentPlayerId = memory.playersOrder[memory.currentIndex];
+    const user = currentPlayerId ? await findUserById(currentPlayerId) : null;
+    return {
+      success: true,
+      data: { game_id: game.id, current_player: user ? user.username : null },
+    };
+  }
+
   const participations = await findPlayersByGame(gameId);
   if (participations.length === 0) {
     return { success: true, data: { game_id: game.id, current_player: null } };
@@ -95,6 +106,17 @@ export const getCurrentPlayer = async (gameId) => {
 export const getTopCard = async (gameId) => {
   const game = await findGameById(gameId);
   if (!game) return gameNotFound();
+
+  // Gap 4: con partida en memoria, la carta superior real es la ultima de la
+  // pila de descarte; la tabla "cards" solo guarda historico.
+  const memory = getState(gameId);
+  if (memory) {
+    const topCard = memory.discardPile[memory.discardPile.length - 1] || null;
+    return {
+      success: true,
+      data: { game_id: game.id, top_card: topCard ? { color: topCard.color, value: topCard.value } : null },
+    };
+  }
 
   const topCard = await findLatestCardByGame(gameId);
   return {
