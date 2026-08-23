@@ -296,6 +296,19 @@ carta normal → avanza 1; **Skip** → avanza 2 (salta al siguiente); **Reverse
 invierte la dirección (`1` horario / `-1` antihorario) y avanza 1. El avance es por
 módulo sobre `playersOrder`, sumando `n` para manejar índices negativos.
 
+### Fin de juego (Req. 7)
+
+Si un jugador juega su **última carta** (mano vacía), la partida termina
+automáticamente al final de `playCard`. `checkAndFinishGame` en
+`src/services/game-status.service.js`:
+1. Detecta al ganador con el **generador** `findWinner` (recorre jugadores y corta en el
+   primer `hand.length === 0` — iteración perezosa).
+2. Calcula el puntaje con funciones puras: `cardScore` (número = su valor;
+   Skip/Reverse/Draw Two = 20; comodines = 50) y `calculateScores` (el ganador recibe la
+   suma de las cartas de todos los demás).
+3. Persiste `games.status = "finished"` y un `score` en la BD, y guarda el estado final
+   (`winnerId`, `scores`) en memoria.
+
 ### Game State — `/api/games` (lectura publica)
 
 | Metodo | Ruta | Descripcion | Status |
@@ -524,8 +537,8 @@ frontends o llamadas entre backends, no para testear el propio servidor.
 
 ```bash
 npm test -- --coverage
-# 398 tests en 29 suites
-# Coverage: 98.14% statements
+# 408 tests en 30 suites
+# Coverage: 98.06% statements
 ```
 
 Jest genera `coverage/lcov.info`, consumido por **SonarCloud** en el pipeline de CI.

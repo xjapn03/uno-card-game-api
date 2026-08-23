@@ -2,13 +2,30 @@ import { jest } from "@jest/globals";
 
 // MOCKEO ESM (patron del proyecto): el service depende del CONTRATO del
 // repositorio de estado (getState/saveState), no de su implementacion.
+// Tambien se mockean los repositorios que usa game-status.service.js
+// (updateGameById, findPlayerByUserId, createScore) para el escenario de
+// victoria del Req. 7.
 jest.unstable_mockModule("../../../src/repositories/game-state.repository.js", () => ({
   getState: jest.fn(),
   saveState: jest.fn(),
 }));
 
+jest.unstable_mockModule("../../../src/repositories/game.repository.js", () => ({
+  findGameById: jest.fn(), // lo necesita deck.service (shuffleDeck via import)
+  updateGameById: jest.fn(),
+}));
+jest.unstable_mockModule("../../../src/repositories/player.repository.js", () => ({
+  findPlayerByUserId: jest.fn(),
+}));
+jest.unstable_mockModule("../../../src/repositories/score.repository.js", () => ({
+  createScore: jest.fn(),
+}));
+
 const { getState, saveState } =
   await import("../../../src/repositories/game-state.repository.js");
+const { updateGameById } = await import("../../../src/repositories/game.repository.js");
+const { findPlayerByUserId } = await import("../../../src/repositories/player.repository.js");
+const { createScore } = await import("../../../src/repositories/score.repository.js");
 const {
   playCard,
   drawCard,
@@ -39,11 +56,17 @@ const buildState = (overrides = {}) => ({
 });
 
 // Estado con 3 jugadores para probar los efectos Skip/Reverse con claridad.
+// Nota: jugador 1 lleva una carta de RESPALDO ademas de la especial, para que
+// al jugar la especial su mano no quede vacia (si quedara vacia, Req. 7
+// terminaria la partida sin avanzar el turno).
 const threePlayerState = (overrides = {}) =>
   buildState({
     deck: [{ color: "yellow", value: "2" }],
     hands: {
-      1: [{ color: "red", value: "skip" }],
+      1: [
+        { color: "red", value: "skip" },
+        { color: "yellow", value: "9" },
+      ],
       2: [{ color: "green", value: "3" }],
       3: [{ color: "blue", value: "7" }],
     },
@@ -81,6 +104,9 @@ describe("turn.service", () => {
           unoCalled: { 1: true },
         })
       );
+      updateGameById.mockResolvedValue({ id: 1, status: "finished" });
+      findPlayerByUserId.mockResolvedValue({ id: 10, userId: 1 });
+      createScore.mockResolvedValue({ id: 1 });
 
       // Act
       const result = await playCard(1, 1, { color: "red", value: "5" });
@@ -89,6 +115,35 @@ describe("turn.service", () => {
       expect(result.success).toBe(true);
       const saved = saveState.mock.calls[0][1];
       expect(saved.unoCalled[1]).toBe(false);
+    });
+
+    test("jugar la ultima carta finaliza la partida y calcula el puntaje (Req. 7)", async () => {
+      // Arrange: jugador 1 juega su unica carta (red-5 sobre red-8) y gana.
+      getState.mockReturnValue(
+        buildState({
+          hands: {
+            1: [{ color: "red", value: "5" }],
+            2: [{ color: "green", value: "3" }],
+          },
+        })
+      );
+      updateGameById.mockResolvedValue({ id: 1, status: "finished" });
+      findPlayerByUserId.mockResolvedValue({ id: 10, userId: 1 });
+      createScore.mockResolvedValue({ id: 1 });
+
+      // Act
+      const result = await playCard(1, 1, { color: "red", value: "5" });
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(result.data.game_over).toBe(true);
+      expect(result.data.winner).toBe(1);
+      expect(result.data.score).toBe(3); // la carta del jugador 2 vale 3
+      expect(updateGameById).toHaveBeenCalledWith(1, { status: "finished" });
+      expect(createScore).toHaveBeenCalledWith({ playerId: 10, gameId: 1, score: 3 });
+      const saved = saveState.mock.calls[0][1];
+      expect(saved.status).toBe("finished");
+      expect(saved.winnerId).toBe(1);
     });
 
     test("retorna 409 cuando el juego no tiene una partida repartida", async () => {
@@ -435,11 +490,14 @@ describe("turn.service", () => {
     });
 
     test("jugar una carta Reverse invierte la direccion", async () => {
-      // Arrange: jugador 1 en turno con red-reverse (jugable por color)
+      // Arrange: jugador 1 en turno con red-reverse + una carta de respaldo
       getState.mockReturnValue(
         threePlayerState({
           hands: {
-            1: [{ color: "red", value: "reverse" }],
+            1: [
+              { color: "red", value: "reverse" },
+              { color: "yellow", value: "9" },
+            ],
             2: [{ color: "green", value: "3" }],
             3: [{ color: "blue", value: "7" }],
           },
