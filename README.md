@@ -318,8 +318,8 @@ automáticamente al final de `playCard`. `checkAndFinishGame` en
 | `GET` | `/games/:id/state` | Estado del juego; si hay partida en memoria (Req. 8) incluye turno, direccion, conteo de cartas, top card, historial y ganador | 200 / 404 |
 | `GET` | `/games/:id/players` | Lista de jugadores del juego | 200 / 404 |
 | `GET` | `/games/:id/current-player` | Jugador actual (el que se unio primero) | 200 / 404 |
-| `GET` | `/games/:id/top-card` | Carta superior de la pila de descartes (tabla historica) | 200 / 404 |
-| `GET` | `/games/:id/scores` | Puntuaciones agrupadas por username | 200 / 404 |
+| `GET` | `/games/:id/top-card` | Carta superior de la pila de descartes | 200 / 404 |
+| `GET` | `/games/:id/scores` | Puntuaciones por jugador (Req. 11) | 200 / 404 |
 | `GET` | `/games/:id/hand` | Mano del usuario autenticado 🔒 (Req. 9) | 200 / 401 / 404 / 409 |
 | `GET` | `/games/:id/history` | Historial de movimientos de la partida (Req. 10) | 200 / 404 / 409 |
 
@@ -332,6 +332,11 @@ repartida (estado en memoria) leen el jugador en turno real y la carta superior 
 de la pila de descarte; sin partida en memoria, caen al comportamiento historico
 (joinedAt / tabla `cards`). El orden de jugadores (`findPlayersByGame`) es por
 `joinedAt` ASC, consistente con el turno del reparto.
+
+`GET /games/:id/scores` (Req. 11): si la partida terminó en memoria devuelve el
+puntaje del ganador desde el estado (fuente de verdad, consistente con `/state`); si no
+hay partida finalizada, agrega los `scores` históricos de la BD agrupados por
+username. Un juego sin puntajes aún devuelve `scores: {}` (vacío, no error).
 
 `GET /games/:id/state` (Req. 8): cuando la partida ya fue repartida, extiende la
 respuesta con el estado publico de la partida en memoria — `current_player`,
@@ -564,7 +569,7 @@ frontends o llamadas entre backends, no para testear el propio servidor.
 
 ```bash
 npm test -- --coverage
-# 434 tests en 30 suites
+# 436 tests en 30 suites (con Req 10 y Req 11 mergeados)
 # Coverage: 98.10% statements
 ```
 
