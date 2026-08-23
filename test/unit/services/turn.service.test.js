@@ -83,6 +83,18 @@ describe("turn.service", () => {
   });
 
   describe("playCard", () => {
+    test("retorna 400 cuando la carta es obligatoria (body/evento vacio)", async () => {
+      // Arrange: sin estado (ni siquiera debe consultarse la partida)
+      // Act
+      const result = await playCard(1, 1, undefined);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(400);
+      expect(result.errors).toContain("La carta es obligatoria.");
+      expect(getState).not.toHaveBeenCalled();
+    });
+
     test("juega una carta valida: la saca de la mano, la agrega al descarte y avanza el turno", async () => {
       // Arrange
       getState.mockReturnValue(buildState());
@@ -91,6 +103,7 @@ describe("turn.service", () => {
       const result = await playCard(1, 1, { color: "red", value: "5" });
 
       // Assert
+      expect(getState).toHaveBeenCalledWith(1); // la pipeline no debe perder el gameId
       expect(result).toEqual({ success: true, data: { message: "Card played successfully" } });
       const saved = saveState.mock.calls[0][1];
       expect(saved.hands[1]).toHaveLength(1); // la carta ya no esta en la mano
