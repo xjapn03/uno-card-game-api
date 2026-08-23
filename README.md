@@ -287,6 +287,15 @@ jugador. Es válido si tiene exactamente 1 carta y no la declaró; si es válido
 `drawCard` del Req. 3) — DRY: no se duplica la lógica de reciclaje del mazo. La
 penalidad no avanza el turno.
 
+### Fin de turno (Req. 6)
+
+Al terminar `playCard` o `drawCard`, el siguiente turno lo calcula la **función pura**
+`endTurn(state, playedCard)` en `src/services/turn.service.js` (sin duplicar la lógica).
+Reglas UNO estándar sobre el `currentIndex` (con dirección almacenada en el estado):
+carta normal → avanza 1; **Skip** → avanza 2 (salta al siguiente); **Reverse** →
+invierte la dirección (`1` horario / `-1` antihorario) y avanza 1. El avance es por
+módulo sobre `playersOrder`, sumando `n` para manejar índices negativos.
+
 ### Game State — `/api/games` (lectura publica)
 
 | Metodo | Ruta | Descripcion | Status |
@@ -515,7 +524,7 @@ frontends o llamadas entre backends, no para testear el propio servidor.
 
 ```bash
 npm test -- --coverage
-# 390 tests en 29 suites
+# 398 tests en 29 suites
 # Coverage: 98.14% statements
 ```
 

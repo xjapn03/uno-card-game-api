@@ -12,12 +12,14 @@ const { getState, saveState } =
 const {
   playCard,
   drawCard,
+  endTurn,
   findPlayableCards,
   hasPlayableCard,
 } = await import("../../../src/services/turn.service.js");
 
 // Fabrica un estado de partida realista (misma forma que crea deck.service en
 // el reparto): jugadores 1 y 2, el turno empieza en el jugador 1 (index 0).
+// direction: 1 = sentido horario; -1 = antihorario (Req. 6 - Reverse).
 const buildState = (overrides = {}) => ({
   deck: [{ color: "red", value: "1" }],
   hands: {
@@ -32,8 +34,22 @@ const buildState = (overrides = {}) => ({
   turnHistory: [],
   unoCalled: {},
   currentIndex: 0,
+  direction: 1,
   ...overrides,
 });
+
+// Estado con 3 jugadores para probar los efectos Skip/Reverse con claridad.
+const threePlayerState = (overrides = {}) =>
+  buildState({
+    deck: [{ color: "yellow", value: "2" }],
+    hands: {
+      1: [{ color: "red", value: "skip" }],
+      2: [{ color: "green", value: "3" }],
+      3: [{ color: "blue", value: "7" }],
+    },
+    playersOrder: [1, 2, 3],
+    ...overrides,
+  });
 
 describe("turn.service", () => {
   beforeEach(() => {
@@ -239,8 +255,7 @@ describe("turn.service", () => {
       expect(saved.currentIndex).toBe(1); // el turno avanza
     });
 
-    test("resetea unoCalled del jugador tras robar (la mano vuelve a >1 carta)", async () => {
-      // Arrange: jugador 1 habia dicho UNO (1 carta) y ahora roba
+    test("resetea unoCalled del jugador tras robar (la mano vuelve a >1 carta)", async () => {      // Arrange: jugador 1 habia dicho UNO (1 carta) y ahora roba
       getState.mockReturnValue(
         buildState({
           deck: [{ color: "green", value: "9" }],
@@ -342,6 +357,129 @@ describe("turn.service", () => {
       expect(saved.discardPile).toEqual([{ color: "red", value: "8" }]); // solo queda la top card
       expect(saved.hands[1]).toHaveLength(2); // robo una carta reciclada
       expect(saved.deck).toHaveLength(1); // quedaron 1 de las 2 cartas recicladas
+    });
+  });
+
+  describe("endTurn (Req. 6 - funcion pura)", () => {
+    test("avanza al siguiente jugador con una carta normal", () => {
+      // Arrange
+      const state = threePlayerState();
+
+      // Act
+      const next = endTurn(state, { color: "red", value: "5" });
+
+      // Assert
+      expect(next.currentIndex).toBe(1);
+      expect(next.direction).toBe(1); // la direccion no cambia
+    });
+
+    test("Skip salta al siguiente jugador (avanza 2)", () => {
+      // Arrange
+      const state = threePlayerState();
+
+      // Act
+      const next = endTurn(state, { color: "red", value: "skip" });
+
+      // Assert
+      expect(next.currentIndex).toBe(2); // 0 + 2
+    });
+
+    test("Reverse invierte la direccion y pasa al jugador anterior", () => {
+      // Arrange
+      const state = threePlayerState();
+
+      // Act
+      const next = endTurn(state, { color: "red", value: "reverse" });
+
+      // Assert
+      expect(next.direction).toBe(-1);
+      expect(next.currentIndex).toBe(2); // (0 - 1 + 3) % 3
+    });
+
+    test("con direccion invertida el siguiente jugador es el anterior", () => {
+      // Arrange: direccion antihoraria, turno del jugador 2 (index 1)
+      const state = threePlayerState({ direction: -1, currentIndex: 1 });
+
+      // Act
+      const next = endTurn(state, { color: "red", value: "5" });
+
+      // Assert
+      expect(next.currentIndex).toBe(0); // 1 - 1
+    });
+
+    test("es pura: no muta el estado de entrada", () => {
+      // Arrange
+      const state = threePlayerState();
+      const before = JSON.stringify(state);
+
+      // Act
+      endTurn(state, { color: "red", value: "reverse" });
+
+      // Assert
+      expect(JSON.stringify(state)).toBe(before);
+    });
+  });
+
+  describe("efectos Skip/Reverse integrados en playCard", () => {
+    test("jugar una carta Skip salta al siguiente jugador", async () => {
+      // Arrange: jugador 1 en turno con red-skip (jugable por color sobre red-5)
+      getState.mockReturnValue(threePlayerState());
+
+      // Act
+      const result = await playCard(1, 1, { color: "red", value: "skip" });
+
+      // Assert
+      expect(result.success).toBe(true);
+      const saved = saveState.mock.calls[0][1];
+      expect(saved.currentIndex).toBe(2);
+    });
+
+    test("jugar una carta Reverse invierte la direccion", async () => {
+      // Arrange: jugador 1 en turno con red-reverse (jugable por color)
+      getState.mockReturnValue(
+        threePlayerState({
+          hands: {
+            1: [{ color: "red", value: "reverse" }],
+            2: [{ color: "green", value: "3" }],
+            3: [{ color: "blue", value: "7" }],
+          },
+        })
+      );
+
+      // Act
+      const result = await playCard(1, 1, { color: "red", value: "reverse" });
+
+      // Assert
+      expect(result.success).toBe(true);
+      const saved = saveState.mock.calls[0][1];
+      expect(saved.direction).toBe(-1);
+      expect(saved.currentIndex).toBe(2);
+    });
+  });
+
+  describe("efecto de direccion integrado en drawCard", () => {
+    test("el robo respeta la direccion invertida (avanza al jugador anterior)", async () => {
+      // Arrange: direccion antihoraria, turno del jugador 2 (index 1);
+      // jugador 2 tiene green-3 (no jugable sobre red-5) -> puede robar.
+      getState.mockReturnValue(
+        threePlayerState({
+          direction: -1,
+          currentIndex: 1,
+          hands: {
+            1: [{ color: "red", value: "5" }],
+            2: [{ color: "green", value: "3" }],
+            3: [{ color: "blue", value: "7" }],
+          },
+        })
+      );
+
+      // Act
+      const result = await drawCard(1, 2);
+
+      // Assert
+      expect(result.success).toBe(true);
+      const saved = saveState.mock.calls[0][1];
+      expect(saved.currentIndex).toBe(0); // 1 - 1
     });
   });
 });

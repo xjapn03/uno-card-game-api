@@ -175,6 +175,7 @@ export const dealCardsForGame = async (
         turnHistory: [], // historial de movimientos (Req. 10)
         unoCalled: {}, // quien dijo UNO (Req. 4/5)
         currentIndex: 0, // indice del jugador en turno (Req. 6)
+        direction: 1, // sentido del turno: 1 horario, -1 antihorario (Req. 6)
       });
 
       return ok({
