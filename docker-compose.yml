@@ -67,15 +67,16 @@ services:
       start_period: 25s
       retries: 3
 
-  # --- Frontend (SPA Vite -> nginx) ------------------------------------------
+  # --- Frontend (SPA Vite -> nginx con reverse proxy) ----------------------
   frontend:
     build:
       context: ../uno-capstone-frontend
       dockerfile: Dockerfile
       args:
-        # La IP de red local permite acceder desde mobile/otros dispositivos
-        # de la LAN; tambien funciona desde la PC via esa misma IP.
-        VITE_API_URL: http://192.168.1.11:3000/api
+        # REST relativo (nginx proxea /api): sin CORS ni :3000 para registrar/
+        # login desde la LAN. Socket DIRECTO al puerto 3000 del host (la IP de
+        # red local permite a la PC y a los dispositivos de la LAN).
+        VITE_API_URL: /api
         VITE_SOCKET_URL: http://192.168.1.11:3000
     container_name: uno-frontend
     restart: unless-stopped
