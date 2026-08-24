@@ -155,12 +155,12 @@ describe("game-state.service", () => {
   });
 
   describe("getPlayersInGame", () => {
-    test("retorna los usernames de los jugadores del juego", async () => {
+    test("retorna el roster de jugadores con user_id e is_ready", async () => {
       // Arrange
       findGameById.mockResolvedValue({ id: 2, status: "active" });
       findPlayersByGame.mockResolvedValue([
-        { gameId: 2, userId: 1, joinedAt: "2026-08-05T22:10:00Z" },
-        { gameId: 2, userId: 2, joinedAt: "2026-08-05T22:12:00Z" },
+        { gameId: 2, userId: 1, isReady: false, joinedAt: "2026-08-05T22:10:00Z" },
+        { gameId: 2, userId: 2, isReady: true, joinedAt: "2026-08-05T22:12:00Z" },
       ]);
       findUserById.mockImplementation(async (id) =>
         id === 1 ? { id: 1, username: "alice" } : { id: 2, username: "bob" }
@@ -172,8 +172,27 @@ describe("game-state.service", () => {
       // Assert
       expect(result).toEqual({
         success: true,
-        data: { game_id: 2, players: ["alice", "bob"] },
+        data: {
+          game_id: 2,
+          players: [
+            { user_id: 1, user: "alice", is_ready: false },
+            { user_id: 2, user: "bob", is_ready: true },
+          ],
+        },
       });
+    });
+
+    test("omite participaciones cuyo usuario no existe", async () => {
+      // Arrange
+      findGameById.mockResolvedValue({ id: 2, status: "active" });
+      findPlayersByGame.mockResolvedValue([{ gameId: 2, userId: 99, isReady: false }]);
+      findUserById.mockResolvedValue(null);
+
+      // Act
+      const result = await getPlayersInGame(2);
+
+      // Assert
+      expect(result).toEqual({ success: true, data: { game_id: 2, players: [] } });
     });
 
     test("retorna 404 cuando el juego no existe", async () => {

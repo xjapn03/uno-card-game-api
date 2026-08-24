@@ -566,9 +566,18 @@ describe("games.controller (integracion)", () => {
   });
 
   describe("GET /api/games/:id/players", () => {
-    test("retorna 200 con la lista de jugadores", async () => {
+    test("retorna 200 con el roster de jugadores (user_id, user, is_ready)", async () => {
       // Arrange
-      getPlayersInGame.mockResolvedValue({ success: true, data: { game_id: 2, players: ["alice", "bob"] } });
+      getPlayersInGame.mockResolvedValue({
+        success: true,
+        data: {
+          game_id: 2,
+          players: [
+            { user_id: 1, user: "alice", is_ready: false },
+            { user_id: 2, user: "bob", is_ready: true },
+          ],
+        },
+      });
 
       // Act
       const response = await request(app).get("/api/games/2/players");
@@ -576,7 +585,13 @@ describe("games.controller (integracion)", () => {
       // Assert
       expect(getPlayersInGame).toHaveBeenCalledWith("2");
       expect(response.status).toBe(200);
-      expect(response.body).toEqual({ game_id: 2, players: ["alice", "bob"] });
+      expect(response.body).toEqual({
+        game_id: 2,
+        players: [
+          { user_id: 1, user: "alice", is_ready: false },
+          { user_id: 2, user: "bob", is_ready: true },
+        ],
+      });
     });
 
     test("retorna 404 cuando el juego no existe", async () => {
