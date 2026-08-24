@@ -1,6 +1,7 @@
 import { dealCardsForGame } from "../services/deck.service.js";
 import { playCard, drawCard } from "../services/turn.service.js";
 import { sayUno, challengeUno } from "../services/uno-call.service.js";
+import { leaveGame } from "../services/game-session.service.js";
 import { getState } from "../repositories/game-state.repository.js";
 import { findUserById } from "../repositories/user.repository.js";
 
@@ -35,6 +36,7 @@ const withTurnInfo = async (gameId, affectedUserId, payload) => {
     direction: state.direction,
     deck_remaining: state.deck.length,
     cards: (state.hands[affectedUserId] || []).length,
+    active_color: state.activeColor ?? null,
   };
 };
 
@@ -50,6 +52,16 @@ const withTurnInfo = async (gameId, affectedUserId, payload) => {
 const notifyRoom = async (io, gameId, event, payload) => {
   const sockets = await io.in(`game:${gameId}`).fetchSockets();
   await Promise.allSettled(sockets.map((s) => s.emit(event, payload)));
+};
+
+/**
+ * Emite un evento PRIVADO a todos los sockets de un usuario (p. ej. su mano
+ * actualizada tras una penalidad). Los datos privados NO van al broadcast.
+ */
+const notifyUser = async (io, userId, event, payload) => {
+  const sockets = await io.fetchSockets();
+  const targets = sockets.filter((s) => s.data.user?.userId === userId);
+  await Promise.allSettled(targets.map((s) => s.emit(event, payload)));
 };
 
 // Emite el evento de exito a la sala, o 'error' solo al socket emisor.
@@ -81,17 +93,30 @@ export const registerGameSocketHandlers = (io) => {
       );
     });
 
-    // Jugar una carta (Req. 2/6/7).
-    socket.on("play-card", async ({ gameId, card } = {}) => {
-      const result = await playCard(gameId, userId, card);
-      await respond(socket, io, gameId, result, "card-played", async (data) =>
-        withTurnInfo(gameId, userId, {
+    // Jugar una carta (Req. 2/6/7). `chosenColor` llega al jugar un comodin.
+    socket.on("play-card", async ({ gameId, card, chosenColor } = {}) => {
+      const result = await playCard(gameId, userId, card, chosenColor);
+      if (result.success) {
+        const payload = await withTurnInfo(gameId, userId, {
           user_id: userId,
           user: username,
           card,
-          ...data,
-        })
-      );
+          ...result.data,
+        });
+        // Penalidad (draw2/wild4): el broadcast publica solo el conteo del
+        // afectado; sus CARTAS se entregan en privado via hand-updated.
+        if (result.data.penalty) {
+          const penaltyUser = result.data.penalty.user_id;
+          payload.penalty = { user_id: penaltyUser, card_count: result.data.penalty.card_count };
+          const state = getState(gameId);
+          await notifyUser(io, penaltyUser, "hand-updated", {
+            game_id: gameId,
+            hand: state?.hands[penaltyUser] ?? [],
+          });
+        }
+        return notifyRoom(io, gameId, "card-played", payload);
+      }
+      return socket.emit("error", { statusCode: result.statusCode, errors: result.errors });
     });
 
     // Robar una carta (Req. 3).
@@ -115,10 +140,39 @@ export const registerGameSocketHandlers = (io) => {
     // Desafiar UNO (Req. 5).
     socket.on("challenge-uno", async ({ gameId, challengedUserId } = {}) => {
       const result = await challengeUno(gameId, userId, challengedUserId);
-      // El jugador afectado es el DESAFIADO (roba 2): cards = su nuevo conteo.
-      await respond(socket, io, gameId, result, "uno-challenged", async (data) =>
-        withTurnInfo(gameId, challengedUserId, { user_id: userId, user: username, ...data })
-      );
+      if (result.success) {
+        // El jugador afectado es el DESAFIADO (roba 2): cards = su nuevo conteo.
+        const payload = await withTurnInfo(gameId, challengedUserId, {
+          user_id: userId,
+          user: username,
+          ...result.data,
+        });
+        // Las cartas de penalidad del desafiado se entregan en privado.
+        const state = getState(gameId);
+        await notifyUser(io, challengedUserId, "hand-updated", {
+          game_id: gameId,
+          hand: state?.hands[challengedUserId] ?? [],
+        });
+        return notifyRoom(io, gameId, "uno-challenged", payload);
+      }
+      return socket.emit("error", { statusCode: result.statusCode, errors: result.errors });
+    });
+
+    // Abandonar la partida: se informa a la sala (player-left) y, si quedaron
+    // menos de 2 jugadores, el ultimo que quedo gana y la partida termina
+    // (el payload trae game_over/winner para que el frontend muestre el fin).
+    // leaveGame espera el OBJETO user (igual que el controller HTTP), no el id.
+    socket.on("leave", async (gameId) => {
+      const result = await leaveGame(gameId, socket.data.user);
+      if (result.success) {
+        const payload = await withTurnInfo(gameId, userId, {
+          user_id: userId,
+          user: username,
+          ...result.data,
+        });
+        return notifyRoom(io, gameId, "player-left", payload);
+      }
+      return socket.emit("error", { statusCode: result.statusCode, errors: result.errors });
     });
 
     // Desconexion limpia: socket.io abandona las salas automaticamente.

@@ -39,6 +39,13 @@ export const getGameStatus = async (gameId) => {
 
   const winnerUser = memory.winnerId ? await findUserById(memory.winnerId) : null;
 
+  // Req. 11: el score final se expone como { username: total } (mismo formato
+  // que GET /scores). Se usa ?? (no ||) para que un score de 0 no se pierda.
+  const scores =
+    memory.winnerId !== undefined && memory.scores !== undefined
+      ? { [winnerUser ? winnerUser.username : `player-${memory.winnerId}`]: memory.scores }
+      : null;
+
   return {
     success: true,
     data: {
@@ -51,7 +58,8 @@ export const getGameStatus = async (gameId) => {
       deck_remaining: memory.deck.length,
       turn_history: memory.turnHistory,
       winner: winnerUser ? winnerUser.username : null,
-      scores: memory.scores || null,
+      scores,
+      active_color: memory.activeColor ?? null,
     },
   };
 };

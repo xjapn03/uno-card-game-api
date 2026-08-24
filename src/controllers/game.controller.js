@@ -170,7 +170,7 @@ export const dealGameHandler = async (req, res) => {
 };
 
 export const playCardHandler = async (req, res) => {
-  const result = await playCard(req.params.id, req.user.userId, req.body);
+  const result = await playCard(req.params.id, req.user.userId, req.body, req.body?.chosenColor);
 
   if (!result.success) {
     return res.status(result.statusCode).json({ errors: result.errors });

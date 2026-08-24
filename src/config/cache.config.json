@@ -2,5 +2,6 @@
   "max": 50,
   "maxAge": 30000,
   "methods": ["GET"],
-  "headers": ["Authorization"]
+  "headers": ["Authorization"],
+  "exclude": ["/api/games"]
 }

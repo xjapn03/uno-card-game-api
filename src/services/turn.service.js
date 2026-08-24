@@ -75,7 +75,7 @@ export const endTurn = (state, playedCard = null) => {
  * @param {number} userId - jugador autenticado (req.user.userId).
  * @param {{color,value}} cardPlayed - carta a jugar.
  */
-export const playCard = async (gameId, userId, cardPlayed) => {
+export const playCard = async (gameId, userId, cardPlayed, chosenColor) => {
   const result = await Either.pipe(
     ok(gameId),
     // paso 0: la carta es obligatoria (evita crash con body/evento vacio).
@@ -107,17 +107,23 @@ export const playCard = async (gameId, userId, cardPlayed) => {
         : fail(400, ["No tienes esa carta en tu mano."]);
     },
     // paso 4: la carta debe ser jugable sobre la superior (validator puro).
+    // Si la superior es un comodin, se valida contra el color activo elegido.
     ({ state, newHand }) => {
       const topCard = state.discardPile[state.discardPile.length - 1] || null;
-      return isCardPlayable(cardPlayed, topCard)
+      return isCardPlayable(cardPlayed, topCard, state.activeColor)
         ? ok({ state, newHand, userId, cardPlayed })
         : fail(400, ["La carta no se puede jugar sobre la carta actual."]);
     },
     // paso 5: aplicar el efecto de la jugada (composicion inmutable de estado).
     async ({ state, newHand }) => {
+      // Color activo resultante: si se jugo un comodin, el color elegido
+      // (chosenColor); si no, el color de la carta jugada.
+      const activeColor = cardPlayed.color === "wild" ? (chosenColor ?? null) : cardPlayed.color;
+
       // Estado tras jugar la carta, ANTES de avanzar el turno.
       const afterPlay = {
         ...state,
+        activeColor,
         hands: { ...state.hands, [userId]: newHand }, // mano sin la carta jugada
         discardPile: [...state.discardPile, cardPlayed], // carta pasa a descarte
         // Req. 4: al jugar, la mano cambia -> la declaracion de UNO se resetea
@@ -151,18 +157,23 @@ export const playCard = async (gameId, userId, cardPlayed) => {
       const penalty = PENALTY_BY_CARD[cardPlayed?.value];
 
       let finalState = afterPlay;
+      let penaltyInfo;
       if (penalty) {
         const n = finalState.playersOrder.length;
         const skippedIndex = (finalState.currentIndex + finalState.direction + n) % n;
         const skippedId = finalState.playersOrder[skippedIndex];
-        finalState = applyDraw(finalState, skippedId, penalty).nextState;
+        const { nextState, drawnCards } = applyDraw(finalState, skippedId, penalty);
+        finalState = nextState;
+        // Ajuste frontend: informar quien roba la penalidad y cuantas cartas
+        // (las cartas se entregan PRIVADAS por socket via hand-updated).
+        penaltyInfo = { user_id: skippedId, card_count: drawnCards.length };
       }
 
       // Req. 6: el fin de turno lo calcula endTurn (pura), aplicando los
       // efectos Skip/Reverse/Draw2/Wild4 segun la carta jugada.
       saveState(gameId, endTurn(finalState, cardPlayed));
 
-      return ok({ message: "Card played successfully" });
+      return ok({ message: "Card played successfully", penalty: penaltyInfo });
     }
   );
 
@@ -178,12 +189,18 @@ export const playCard = async (gameId, userId, cardPlayed) => {
  *   (hasPlayableCard), detenemos la iteracion en el PRIMER yield con .next()
  *   y no recorremos el resto de la mano. Con un .filter normal recorreriamos
  *   todo el array aunque la primera carta ya fuera valida.
+ *
+ * `activeColor`: si la carta superior es un comodin, una carta (no comodin)
+ * solo es jugable cuando su color coincide con el color activo elegido. Pasar
+ * el color activo evita que una carta de otro color se considere jugable
+ * sobre un comodin (fix: el robo quedaba bloqueado con un wild en la pila).
  * @param {Array<{color,value}>} hand
  * @param {{color,value}|null} topCard
+ * @param {string|null} [activeColor=null]
  */
-export function* findPlayableCards(hand, topCard) {
+export function* findPlayableCards(hand, topCard, activeColor) {
   for (const card of hand) {
-    if (isCardPlayable(card, topCard)) {
+    if (isCardPlayable(card, topCard, activeColor)) {
       yield card;
     }
   }
@@ -195,9 +212,10 @@ export function* findPlayableCards(hand, topCard) {
  * la primera coincidencia (no recorre toda la mano si no hace falta).
  * @param {Array<{color,value}>} hand
  * @param {{color,value}|null} topCard
+ * @param {string|null} [activeColor=null]
  */
-export const hasPlayableCard = (hand, topCard) =>
-  !findPlayableCards(hand, topCard).next().done;
+export const hasPlayableCard = (hand, topCard, activeColor) =>
+  !findPlayableCards(hand, topCard, activeColor).next().done;
 
 /**
  * Si el mazo esta vacio, recicla la pila de descarte como nuevo mazo:
@@ -291,7 +309,9 @@ export const drawCard = async (gameId, userId) => {
     (state) => {
       const hand = state.hands[userId] || [];
       const topCard = state.discardPile[state.discardPile.length - 1] || null;
-      return hasPlayableCard(hand, topCard)
+      // El color activo importa cuando la superior es un comodin: una carta de
+      // otro color NO es jugable, asi que robar es la unica opcion.
+      return hasPlayableCard(hand, topCard, state.activeColor)
         ? fail(409, ["Debes jugar una carta jugable en lugar de robar."])
         : ok(state);
     },

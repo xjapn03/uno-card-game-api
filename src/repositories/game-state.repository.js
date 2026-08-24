@@ -17,6 +17,11 @@
 
 const states = new Map();
 
+// Jugadores que abandonaron una partida (gameId -> Set de userId). Impide que
+// vuelvan a unirse (Req: "sin posibilidad de volver a unirse"). Viven en
+// memoria junto al estado: no son datos historicos que deban persistirse.
+const leavers = new Map();
+
 /** Guarda (o sobrescribe) el estado de un juego. */
 export const saveState = (gameId, state) => {
   // Normaliza la clave a string: HTTP pasa "2" y socket.io puede pasar el
@@ -27,6 +32,47 @@ export const saveState = (gameId, state) => {
 
 /** Devuelve el estado de un juego, o null si aun no existe. */
 export const getState = (gameId) => states.get(String(gameId)) || null;
+
+/**
+ * Remueve a un jugador del estado en memoria de la partida (mano, orden de
+ * turno y declaracion de UNO) y reajusta currentIndex.
+ *
+ * PURA: devuelve un estado NUEVO con spread; no muta el original.
+ * - Si el que se va estaba antes que el turno actual, el indice baja en 1.
+ * - Si el que se va estaba en turno, el indice se mantiene (apunta al
+ *   siguiente jugador que queda).
+ * - Si no quedan jugadores (o el indice quedo fuera de rango), vuelve a 0.
+ *
+ * @param {Object} state
+ * @param {number} userId - jugador que abandona.
+ * @returns {Object} estado sin ese jugador.
+ */
+export const removePlayerFromState = (state, userId) => {
+  const index = state.playersOrder.indexOf(userId);
+  if (index === -1) return state;
+
+  const playersOrder = state.playersOrder.filter((id) => id !== userId);
+  const { [userId]: _removedHand, ...hands } = state.hands;
+  const { [userId]: _removedUno, ...unoCalled } = state.unoCalled;
+
+  let currentIndex = state.currentIndex;
+  if (index < currentIndex) currentIndex -= 1;
+  if (playersOrder.length === 0 || currentIndex >= playersOrder.length) currentIndex = 0;
+
+  return { ...state, playersOrder, hands, unoCalled, currentIndex };
+};
+
+/** Registra que un usuario abandono una partida (no podra volver a unirse). */
+export const recordLeaver = (gameId, userId) => {
+  const key = String(gameId);
+  const set = leavers.get(key) || new Set();
+  set.add(Number(userId));
+  leavers.set(key, set);
+};
+
+/** Devuelve true si el usuario abandono previamente esta partida. */
+export const hasLeft = (gameId, userId) =>
+  Boolean(leavers.get(String(gameId))?.has(Number(userId)));
 
 /**
  * Req. 10: agrega una entrada al historial de movimientos.
@@ -42,4 +88,5 @@ export const appendToHistory = (history, entry) => [...history, entry];
 /** Vacia el estado global. Util para aislamiento entre tests. */
 export const resetState = () => {
   states.clear();
+  leavers.clear();
 };

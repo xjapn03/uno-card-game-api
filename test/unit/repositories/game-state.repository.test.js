@@ -1,4 +1,12 @@
-import { saveState, getState, resetState, appendToHistory } from "../../../src/repositories/game-state.repository.js";
+import {
+  saveState,
+  getState,
+  resetState,
+  appendToHistory,
+  removePlayerFromState,
+  recordLeaver,
+  hasLeft,
+} from "../../../src/repositories/game-state.repository.js";
 
 // Repositorio de estado mutable de la partida en curso.
 // A diferencia de los demas repositorios (que hablan con Sequelize/PostgreSQL),
@@ -79,6 +87,136 @@ describe("game-state.repository (estado en memoria)", () => {
 
       // Assert
       expect(next).toEqual([{ type: "deal", at: "2026-08-22T00:00:00Z" }]);
+    });
+  });
+
+  describe("removePlayerFromState (abandono - funciona pura)", () => {
+    const buildState = (overrides = {}) => ({
+      deck: [],
+      hands: {
+        1: [{ color: "red", value: "1" }],
+        2: [{ color: "blue", value: "2" }],
+        3: [{ color: "green", value: "3" }],
+      },
+      playersOrder: [1, 2, 3],
+      discardPile: [{ color: "yellow", value: "5" }],
+      turnHistory: [],
+      unoCalled: { 2: true },
+      currentIndex: 0,
+      direction: 1,
+      ...overrides,
+    });
+
+    test("quita al jugador del orden, de las manos y de unoCalled", () => {
+      // Act
+      const next = removePlayerFromState(buildState(), 2);
+
+      // Assert
+      expect(next.playersOrder).toEqual([1, 3]);
+      expect(next.hands).toEqual({
+        1: [{ color: "red", value: "1" }],
+        3: [{ color: "green", value: "3" }],
+      });
+      expect(next.unoCalled).toEqual({});
+    });
+
+    test("baja currentIndex si el que se fue estaba antes del turno actual", () => {
+      // Arrange: turno del jugador 3 (index 2); se va el jugador 1 (index 0)
+      const state = buildState({ currentIndex: 2 });
+
+      // Act
+      const next = removePlayerFromState(state, 1);
+
+      // Assert: ahora el jugador 3 queda en el index 1
+      expect(next.playersOrder).toEqual([2, 3]);
+      expect(next.currentIndex).toBe(1);
+    });
+
+    test("mantiene currentIndex si el que se fue estaba en turno (sigue el siguiente)", () => {
+      // Arrange: turno del jugador 2 (index 1); se va el jugador 2
+      const state = buildState({ currentIndex: 1 });
+
+      // Act
+      const next = removePlayerFromState(state, 2);
+
+      // Assert: el index apunta al siguiente jugador que queda (el 3)
+      expect(next.playersOrder).toEqual([1, 3]);
+      expect(next.currentIndex).toBe(1);
+      expect(next.playersOrder[next.currentIndex]).toBe(3);
+    });
+
+    test("vuelve currentIndex a 0 si no quedan jugadores", () => {
+      // Act
+      const next = removePlayerFromState(buildState(), 1);
+      const next2 = removePlayerFromState(next, 2);
+      const next3 = removePlayerFromState(next2, 3);
+
+      // Assert
+      expect(next3.playersOrder).toEqual([]);
+      expect(next3.currentIndex).toBe(0);
+    });
+
+    test("es pura: no muta el estado de entrada", () => {
+      // Arrange
+      const state = buildState();
+      const before = JSON.stringify(state);
+
+      // Act
+      removePlayerFromState(state, 2);
+
+      // Assert
+      expect(JSON.stringify(state)).toBe(before);
+    });
+
+    test("devuelve el estado sin cambios si el jugador no esta en la partida", () => {
+      // Arrange
+      const state = buildState();
+
+      // Act
+      const next = removePlayerFromState(state, 99);
+
+      // Assert
+      expect(next).toBe(state);
+    });
+  });
+
+  describe("recordLeaver / hasLeft (sin re-join - memoria)", () => {
+    test("registra un abandono y lo detecta por gameId + userId", () => {
+      // Act
+      recordLeaver(1, 2);
+
+      // Assert
+      expect(hasLeft(1, 2)).toBe(true);
+      expect(hasLeft(1, 1)).toBe(false);
+      expect(hasLeft(2, 2)).toBe(false);
+    });
+
+    test("es por partida: un abandono en un juego no bloquea otro juego", () => {
+      // Arrange
+      recordLeaver(1, 2);
+
+      // Act / Assert
+      expect(hasLeft(1, 2)).toBe(true);
+      expect(hasLeft(2, 2)).toBe(false);
+    });
+
+    test("normaliza la clave (numero/string) igual que el estado", () => {
+      // Arrange
+      recordLeaver("5", 3);
+
+      // Act / Assert
+      expect(hasLeft(5, 3)).toBe(true);
+    });
+
+    test("resetState limpia tambien los leavers", () => {
+      // Arrange
+      recordLeaver(1, 2);
+
+      // Act
+      resetState();
+
+      // Assert
+      expect(hasLeft(1, 2)).toBe(false);
     });
   });
 });

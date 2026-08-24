@@ -383,7 +383,8 @@ describe("games.controller (integracion)", () => {
       expect(playCard).toHaveBeenCalledWith(
         "1",
         1,
-        { color: "red", value: "5" }
+        { color: "red", value: "5" },
+        undefined
       );
       expect(response.status).toBe(200);
       expect(response.body).toEqual({ message: "Card played successfully" });
