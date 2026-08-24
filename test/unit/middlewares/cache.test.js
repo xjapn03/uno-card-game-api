@@ -120,4 +120,51 @@ describe("cache (createCache)", () => {
     // Act / Assert: (2 + 1) * 2
     expect(pipe(sumarUno, duplicar)(2)).toBe(6);
   });
+
+  test("prune elimina todas las entradas expiradas", () => {
+    // Arrange
+    const cache = createCache({ max: 10, maxAge: 1000 });
+    cache.set("a", 1);
+    cache.set("b", 2);
+
+    // Act: 'a' se renueva a los 900 ms, 'b' expira a los 1000 ms
+    jest.advanceTimersByTime(900);
+    cache.get("a"); // renueva 'a': expiresAt = 1900
+    jest.advanceTimersByTime(200); // t=1100: 'b' expiro, 'a' sigue vigente
+    cache.prune();
+
+    // Assert
+    expect(cache.get("a")).toBe(1);
+    expect(cache.get("b")).toBeUndefined();
+  });
+
+  test("set sobre una clave existente actualiza valor y reinicia expiracion", () => {
+    // Arrange
+    const cache = createCache({ max: 10, maxAge: 1000 });
+    cache.set("a", 1);
+
+    // Act: se sobreescribe y se renueva la expiracion
+    jest.advanceTimersByTime(900);
+    cache.set("a", 999);
+    jest.advanceTimersByTime(900);
+
+    // Assert: el nuevo valor sigue vigente gracias al reinicio
+    expect(cache.get("a")).toBe(999);
+  });
+
+  test("clear vacia por completo el almacen", () => {
+    // Arrange
+    const cache = createCache({ max: 10, maxAge: 1000 });
+    cache.set("a", 1);
+    cache.set("b", 2);
+
+    // Act
+    cache.clear();
+
+    // Assert
+    expect(cache.count()).toBe(0);
+    expect(cache.get("a")).toBeUndefined();
+    expect(cache.get("b")).toBeUndefined();
+    expect(cache.stats().size).toBe(0);
+  });
 });

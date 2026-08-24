@@ -151,4 +151,28 @@ describe("memoize middleware", () => {
     expect(hit.headers["content-type"]).toMatch(/application\/json/);
     expect(hit.body.mensaje).toBe("hola");
   });
+
+  test("cachea tambien cuando el controlador usa res.send(objeto)", async () => {
+    // Arrange
+    let llamadas = 0;
+    const { app } = buildApp(
+      { max: 50, maxAge: 60000 },
+      (req, res) => {
+        llamadas += 1;
+        res.send({ ok: true, valor: 7 }); // Express 5: send(objeto) -> json
+      }
+    );
+
+    // Act
+    const primera = await request(app).get("/api/valor");
+    const segunda = await request(app).get("/api/valor");
+
+    // Assert
+    expect(primera.headers["x-cache"]).toBe("MISS");
+    expect(primera.body.valor).toBe(7);
+    expect(segunda.headers["x-cache"]).toBe("HIT");
+    expect(segunda.body.valor).toBe(7);
+    expect(segunda.headers["content-type"]).toMatch(/application\/json/);
+    expect(llamadas).toBe(1);
+  });
 });
