@@ -8,7 +8,7 @@
 
 
 
-[![Tests](https://img.shields.io/badge/tests-471%20%7C%2035%20suites-blue)](package.json)
+[![Tests](https://img.shields.io/badge/tests-475%20%7C%2035%20suites-blue)](package.json)
 [![Coverage](https://img.shields.io/badge/coverage->80%25-brightgreen)](sonar-project.properties)
 [![Jest Tests](https://img.shields.io/badge/testing-Jest-C21325?logo=jest&logoColor=white)](package.json)
 [![HTTP Testing](https://img.shields.io/badge/HTTP_Tests-Supertest-28A745)](package.json)
@@ -377,10 +377,28 @@ Si un service falla, se emite `error` **solo** al socket emisor (con `statusCode
 `errors`). El broadcast usa `notifyRoom` con `Promise.allSettled` (concurrencia: un
 cliente lento no bloquea al resto).
 
+### Payloads enriquecidos con estado público (integración con el frontend)
+
+Los eventos `cards-dealt`, `card-played`, `card-drawn` y `uno-challenged` incluyen
+ademas el **estado público resultante** (`withTurnInfo` en `game.socket.js`), para que
+el frontend sincronice turno y mazo en vivo **sin polling a `GET /state`**:
+
+| Campo | Descripción |
+|---|---|
+| `current_player` | Username del jugador en turno tras la acción (`null` si no aplica) |
+| `direction` | Dirección del turno (`1` horario / `-1` antihorario) |
+| `deck_remaining` | Cartas restantes en el mazo |
+| `cards` | Conteo de cartas del jugador afectado (quien jugó/robó, el desafiado o quien repartió) |
+
+Al terminar la partida (`game_over`), `endTurn` no avanza, así que `current_player`
+sigue apuntando al ganador; el payload ya trae `winner`/`score` para que el frontend
+muestre el modal de fin de partida.
+
 ```js
 const socket = io("http://localhost:3000", { auth: { token: "<access_token>" } });
 socket.emit("join", 2);
 socket.on("card-played", (payload) => console.log(payload));
+// { user_id, user, card, message, current_player, direction, deck_remaining, cards }
 ```
 
 ### Cards — `/api/cards`
@@ -617,7 +635,7 @@ frontends o llamadas entre backends, no para testear el propio servidor.
 
 ```bash
 npm test -- --coverage
-# 471 tests en 35 suites
+# 475 tests en 35 suites
 # Coverage: 98.16% statements
 ```
 
@@ -807,7 +825,7 @@ npm run dev
 |---|---|
 | `npm run dev` | Servidor con nodemon + seed automatico |
 | `npm start` | Servidor en produccion |
-| `npm test` | 471 tests (35 suites) |
+| `npm test` | 475 tests (35 suites) |
 | `npm test -- --coverage` | Tests + reporte de cobertura |
 | `npx jest test/unit` | Solo tests unitarios |
 | `npx jest test/integration` | Solo tests de integracion |
