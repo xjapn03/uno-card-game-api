@@ -118,6 +118,47 @@ describe("memoize middleware", () => {
     expect(llamadas).toBe(2);
   });
 
+  test("no cachea rutas excluidas (exclude)", async () => {
+    // Arrange: /api/games no debe cachearse (lecturas de sesion volatiles).
+    let llamadas = 0;
+    const app = express();
+    app.use(memoize({ max: 50, maxAge: 60000, exclude: ["/api/games"] }));
+    app.get("/api/games/1/state", (req, res) => {
+      llamadas += 1;
+      res.json({ current_player: llamadas === 1 ? "alice" : "bob" });
+    });
+
+    // Act
+    const primera = await request(app).get("/api/games/1/state");
+    const segunda = await request(app).get("/api/games/1/state");
+
+    // Assert: el controlador corre siempre; sin header X-Cache (no cachea).
+    expect(primera.headers["x-cache"]).toBeUndefined();
+    expect(primera.body.current_player).toBe("alice");
+    expect(segunda.headers["x-cache"]).toBeUndefined();
+    expect(segunda.body.current_player).toBe("bob");
+    expect(llamadas).toBe(2);
+  });
+
+  test("una ruta no excluida sigue cacheandose", async () => {
+    // Arrange
+    let llamadas = 0;
+    const app = express();
+    app.use(memoize({ max: 50, maxAge: 60000, exclude: ["/api/games"] }));
+    app.get("/api/cards", (req, res) => {
+      llamadas += 1;
+      res.json({ total: 108 });
+    });
+
+    // Act
+    await request(app).get("/api/cards");
+    const segunda = await request(app).get("/api/cards");
+
+    // Assert
+    expect(segunda.headers["x-cache"]).toBe("HIT");
+    expect(llamadas).toBe(1);
+  });
+
   test("expone estadisticas de la cache", async () => {
     // Arrange
     const { app, cache } = buildApp(

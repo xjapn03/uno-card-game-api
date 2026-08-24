@@ -46,6 +46,7 @@ export const memoize = (config = {}) => {
   const cache = createCache(config);
   const methods = config.methods ?? ["GET"];
   const headers = config.headers ?? [];
+  const exclude = config.exclude ?? [];
   const enabled = config.enabled ?? true;
 
   const middleware = (req, res, next) => {
@@ -54,6 +55,11 @@ export const memoize = (config = {}) => {
 
     // Solo se cachean los metodos permitidos (por defecto GET).
     if (!methods.includes(req.method)) return next();
+
+    // Rutas excluidas: lecturas de sesion que cambian por socket
+    // (p. ej. /api/games/... -> /state, /hand, /players, /history).
+    // No se cachean: siempre ejecutan el controlador para no servir datos stale.
+    if (exclude.some((prefix) => req.path.startsWith(prefix))) return next();
 
     const key = buildCacheKey(req, headers);
 
