@@ -161,8 +161,9 @@ export const registerGameSocketHandlers = (io) => {
     // Abandonar la partida: se informa a la sala (player-left) y, si quedaron
     // menos de 2 jugadores, el ultimo que quedo gana y la partida termina
     // (el payload trae game_over/winner para que el frontend muestre el fin).
+    // leaveGame espera el OBJETO user (igual que el controller HTTP), no el id.
     socket.on("leave", async (gameId) => {
-      const result = await leaveGame(gameId, userId);
+      const result = await leaveGame(gameId, socket.data.user);
       if (result.success) {
         const payload = await withTurnInfo(gameId, userId, {
           user_id: userId,

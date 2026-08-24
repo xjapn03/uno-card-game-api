@@ -287,8 +287,8 @@ describe("game.socket (Req. 12 - eventos y broadcast)", () => {
     // Act
     await alice.handlers.leave(2);
 
-    // Assert: delega con el userId del token y notifica a la sala
-    expect(leaveGame).toHaveBeenCalledWith(2, 1);
+    // Assert: delega con el OBJETO user (firma de leaveGame, como el REST)
+    expect(leaveGame).toHaveBeenCalledWith(2, { userId: 1, username: "alice" });
     expect(alice.emit).toHaveBeenCalledWith(
       "player-left",
       expect.objectContaining({
