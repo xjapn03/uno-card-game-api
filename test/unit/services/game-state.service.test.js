@@ -178,7 +178,34 @@ describe("game-state.service", () => {
       // Assert
       expect(result.data.state).toBe("finished");
       expect(result.data.winner).toBe("alice");
-      expect(result.data.scores).toBe(57);
+      expect(result.data.scores).toEqual({ alice: 57 });
+    });
+
+    test("expone el score por username aunque sea 0 (fix: abandono con ultimo jugador)", async () => {
+      // Arrange: partida finalizada con ganador bob y score 0
+      findGameById.mockResolvedValue({ id: 2, status: "finished" });
+      getState.mockReturnValue({
+        deck: [],
+        hands: { 2: [{ color: "red", value: "5" }] },
+        playersOrder: [2],
+        discardPile: [{ color: "wild", value: "wild" }],
+        turnHistory: [],
+        unoCalled: {},
+        currentIndex: 0,
+        direction: 1,
+        winnerId: 2,
+        scores: 0,
+      });
+      findUserById.mockImplementation(async (id) =>
+        ({ 2: { username: "bob" } })[id]
+      );
+
+      // Act
+      const result = await getGameStatus(2);
+
+      // Assert
+      expect(result.data.winner).toBe("bob");
+      expect(result.data.scores).toEqual({ bob: 0 });
     });
   });
 
