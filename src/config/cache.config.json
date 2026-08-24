@@ -1,0 +1,6 @@
+{
+  "max": 50,
+  "maxAge": 30000,
+  "methods": ["GET"],
+  "headers": ["Authorization"]
+}

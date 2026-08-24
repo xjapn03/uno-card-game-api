@@ -8,7 +8,7 @@
 
 
 
-[![Tests](https://img.shields.io/badge/tests-294%20%7C%2021%20suites-blue)](package.json)
+[![Tests](https://img.shields.io/badge/tests-471%20%7C%2035%20suites-blue)](package.json)
 [![Coverage](https://img.shields.io/badge/coverage->80%25-brightgreen)](sonar-project.properties)
 [![Jest Tests](https://img.shields.io/badge/testing-Jest-C21325?logo=jest&logoColor=white)](package.json)
 [![HTTP Testing](https://img.shields.io/badge/HTTP_Tests-Supertest-28A745)](package.json)
@@ -31,6 +31,7 @@ cartas **UNO**, aplicando principios de **programacion funcional**, **SOLID** y
 | ORM | Sequelize 6 | Definicion de modelos y consultas |
 | Base de datos | PostgreSQL | Persistencia relacional |
 | Auth | `jsonwebtoken` + `bcryptjs` | JWT (sign/verify/jti) + hash de passwords |
+| Cache | Memoizacion propia | `createCache` LRU + middleware `memoize` (filters/pipes/accumulators) |
 | FP | Ramda | `R.map`, `R.allPass`, currying, point-free |
 | Testing | Jest + Supertest | Unitarios, integracion, coverage |
 | CI/CD | GitLab CI + SonarCloud | Build → test → coverage → publish |
@@ -58,13 +59,13 @@ flowchart LR
 src/
 ├── validators/     → Funciones puras de validacion (sin I/O)
 ├── errors/         → Errores de dominio + mapeo a HTTP (OCP)
-├── middlewares/    → Autenticacion JWT (verify + blacklist jti)
+├── middlewares/    → Auth JWT (verify + blacklist jti), errores, cache LRU configurable
 ├── models/         → Definicion de entidades (Sequelize)
 ├── repositories/   → Acceso a datos (unica capa que habla con Sequelize)
 ├── services/       → Logica de negocio (orquesta: valida → repositorio → respuesta)
 ├── controllers/    → Traduccion HTTP ↔ negocio (sin reglas, sin DB)
 ├── routes/         → Definicion de endpoints
-├── config/         → Variables de entorno, conexion DB, seed automatico
+├── config/         → Variables de entorno, conexion DB, seed, config de cache JSON
 ├── app.js          → Configuracion de Express + error handler centralizado
 └── server.js       → Punto de entrada: conecta DB, ejecuta seed, levanta servidor
 ```
@@ -511,8 +512,28 @@ gestion manual de estado intermedio (contadores, flags, acumuladores mutables).
 `reduce` describe "el primer jugador por joinedAt"; un `for` describiria cada paso
 de la iteracion.
 
----
+### 7. Filters, pipes y acumuladores (memorizacion)
 
+> Funciones de orden superior para cachear respuestas sin librerias externas.
+
+```js
+// src/middlewares/cache.js:20 — pipe compone funciones de izquierda a derecha
+export const pipe = (...fns) => (input) =>
+  fns.reduce((acumulador, fn) => fn(acumulador), input);
+
+// src/middlewares/cache.js:59 — LRU con pipe + ACCUMULATOR (reduce)
+const leastRecentlyUsed = pipe(
+  (mapa) => Array.from(mapa.entries()),
+  (pares) => pares.reduce((minimo, [key, entry]) =>
+    entry.lastAccess < minimo[1].lastAccess ? [key, entry] : minimo)
+);
+```
+
+**Por que importa:** la cache del middleware de memorizacion (ver seccion dedicada)
+usa **filters** para descartar entradas expiradas, **pipes** para componer el
+pipeline LRU y **accumulators** (`size`, `hits`, `misses`, `hitRate`) para medir su
+efectividad. `createCache` en `src/middlewares/cache.js` implementa expiracion
+(`maxAge`) y politica LRU (`max`) con programacion funcional pura.
 
 ---
 
@@ -586,7 +607,7 @@ salida sean iguales, el test sigue en verde.
 | Velocidad | Muy rapido (sin TCP) | Mas lento (handshake TCP real) |
 | Puertos | No ocupa puertos | Riesgo de colisiones entre suites |
 
-**¿Por que Supertest y no Axios?** Con 21 suites de test, si cada una tuviera que
+**¿Por que Supertest y no Axios?** Con 35 suites de test, si cada una tuviera que
 hacer `app.listen()` y `server.close()`, tendriamos conflictos de puertos, setup
 extra y tests mas lentos. Supertest es la herramienta estandar para testear
 servidores Express. Axios es un cliente HTTP de proposito general — ideal para
@@ -596,8 +617,8 @@ frontends o llamadas entre backends, no para testear el propio servidor.
 
 ```bash
 npm test -- --coverage
-# 452 tests en 33 suites
-# Coverage: 98.22% statements
+# 471 tests en 35 suites
+# Coverage: 98.16% statements
 ```
 
 Jest genera `coverage/lcov.info`, consumido por **SonarCloud** en el pipeline de CI.
@@ -668,6 +689,58 @@ y Sentry (trazado de errores).
 
 ---
 
+## Middleware de memorizacion (caché configurable)
+
+Un middleware de **memorizacion** cachea las respuestas `GET` de la API para evitar
+recalcularlas en solicitudes repetidas. Se implementa a mano (sin librerias externas)
+con principios de programacion funcional: **filters** (descartar expirados), **pipes**
+(componer el pipeline LRU) y **accumulators** (`reduce` para `size`, `hits`, `misses`,
+`hitRate`).
+
+| Archivo | Responsabilidad |
+|---|---|
+| `src/middlewares/cache.js` | Nucleo LRU: `createCache({ max, maxAge })` con expiracion y politica LRU |
+| `src/middlewares/memoize.js` | Factory del middleware Express `memoize(config)` (HIT/MISS) |
+| `src/config/cache.config.json` | Configuracion en JSON (`max`, `maxAge`, `methods`, `headers`) |
+| `src/app.js` | Monta el middleware globalmente y expone `GET /api/cache-stats` |
+
+### Configuracion (`src/config/cache.config.json`)
+
+```json
+{
+  "max": 50,
+  "maxAge": 30000,
+  "methods": ["GET"],
+  "headers": ["Authorization"]
+}
+```
+
+- **`max`**: numero maximo de entradas en cache. Al alcanzarse, se elimina la entrada
+  **menos recientemente usada** (LRU).
+- **`maxAge`**: tiempo de vida (ms) de cada entrada. Cada **acceso** o actualizacion
+  **reinicia** la expiracion.
+- **`methods`**: metodos HTTP que se cachean (por defecto `GET`).
+- **`headers`**: headers opcionales que participan en la clave de cache. Incluir
+  `Authorization` separa las respuestas por usuario, evitando que datos autenticados
+  (p. ej. `/auth/profile`, `/games/:id/hand`) se filtren entre usuarios; los GET
+  publicos comparten una misma clave.
+
+### Comportamiento
+
+1. **Clave de cache**: `MÉTODO:URL` (incluye query string) + headers configurados.
+2. **Hit**: se responde con la copia guardada y el header `X-Cache: HIT`; el
+   controlador **no** se vuelve a ejecutar.
+3. **Miss**: se marca `X-Cache: MISS` y se intercepta `res.send` (serializando objetos
+   a JSON para evitar la recursion de Express 5) para guardar `body`, `statusCode` y
+   `contentType`.
+4. **Expiración**: al alcanzar `maxAge` la entrada se descarta (tambien via `prune()`).
+5. **Estadisticas**: `GET /api/cache-stats` expone los acumuladores (hits/misses/size).
+
+> **Nota:** en entorno de test (`NODE_ENV=test`) el middleware se desactiva
+> (`enabled: false`) para que las suites de integracion no se contaminen con la cache.
+
+---
+
 ## Docker
 
 El repositorio incluye un `Dockerfile` optimizado (multi-stage, usuario no-root,
@@ -734,7 +807,7 @@ npm run dev
 |---|---|
 | `npm run dev` | Servidor con nodemon + seed automatico |
 | `npm start` | Servidor en produccion |
-| `npm test` | 452 tests (33 suites) |
+| `npm test` | 471 tests (35 suites) |
 | `npm test -- --coverage` | Tests + reporte de cobertura |
 | `npx jest test/unit` | Solo tests unitarios |
 | `npx jest test/integration` | Solo tests de integracion |

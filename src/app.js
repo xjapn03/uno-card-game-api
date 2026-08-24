@@ -1,12 +1,24 @@
 import express from "express";
 import cors from "cors";
 import morgan from "morgan";
+import { createRequire } from "node:module";
 import apiRoutes from "./routes/index.js";
 import { env } from "./config/env.js";
 import { logger } from "./config/logger.js";
 import { errorHandler } from "./middlewares/error.middleware.js";
+import { memoize } from "./middlewares/memoize.js";
 
 export const app = express();
+
+// Configuracion del middleware de memorizacion (src/config/cache.config.json).
+// En entorno de test se desactiva para no contaminar las suites de integracion.
+const require = createRequire(import.meta.url);
+const cacheConfig = require("./config/cache.config.json");
+
+// Middleware de memorizacion: cachea respuestas GET (HIT/MISS) con expiracion
+// (maxAge) y politica LRU (max). Los headers configurados (Authorization)
+// participan en la clave para no mezclar datos entre usuarios.
+const cacheMiddleware = memoize({ ...cacheConfig, enabled: env.nodeEnv !== "test" });
 
 // No exponer el encabezado X-Powered-By (evita divulgar la version de Express).
 app.disable("x-powered-by");
@@ -27,6 +39,14 @@ app.use(express.json());
 app.get("/health", (_req, res) => {
   res.status(200).json({ status: "ok", project: "UNO Capstone API" });
 });
+
+// Estadisticas de la cache (acumuladores del middleware de memorizacion).
+// Se registra ANTES del middleware para que esta ruta nunca quede en cache.
+app.get("/api/cache-stats", (_req, res) => {
+  res.json(cacheMiddleware.stats());
+});
+
+app.use(cacheMiddleware);
 
 app.use("/api", apiRoutes);
 
