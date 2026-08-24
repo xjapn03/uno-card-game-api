@@ -60,12 +60,20 @@ export const getPlayersInGame = async (gameId) => {
   const game = await findGameById(gameId);
   if (!game) return gameNotFound();
 
+  // Ajuste de integracion con el frontend: el roster incluye user_id e
+  // is_ready (la sala de espera los necesita), ademas del username.
   const participations = await findPlayersByGame(gameId);
   const players = [];
 
   for (const participation of participations) {
     const user = await findUserById(participation.userId);
-    if (user) players.push(user.username);
+    if (user) {
+      players.push({
+        user_id: user.id,
+        user: user.username,
+        is_ready: Boolean(participation.isReady),
+      });
+    }
   }
 
   return { success: true, data: { game_id: game.id, players } };
