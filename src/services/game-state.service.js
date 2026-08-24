@@ -52,6 +52,7 @@ export const getGameStatus = async (gameId) => {
       turn_history: memory.turnHistory,
       winner: winnerUser ? winnerUser.username : null,
       scores: memory.scores || null,
+      active_color: memory.activeColor ?? null,
     },
   };
 };

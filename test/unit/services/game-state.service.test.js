@@ -122,7 +122,35 @@ describe("game-state.service", () => {
         turn_history: [{ type: "deal", at: "2026-08-22T00:00:00Z" }],
         winner: null,
         scores: null,
+        active_color: null,
       });
+    });
+
+    test("expone el color activo tras un comodin", async () => {
+      // Arrange
+      findGameById.mockResolvedValue({ id: 2, status: "active" });
+      getState.mockReturnValue({
+        deck: [],
+        hands: { 1: [{ color: "blue", value: "7" }], 2: [{ color: "green", value: "3" }] },
+        playersOrder: [1, 2],
+        discardPile: [{ color: "wild", value: "wild" }],
+        turnHistory: [],
+        unoCalled: {},
+        currentIndex: 1,
+        direction: 1,
+        activeColor: "red",
+      });
+      findUserById.mockImplementation(async (id) =>
+        ({ 1: { username: "alice" }, 2: { username: "bob" } })[id]
+      );
+
+      // Act
+      const result = await getGameStatus(2);
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(result.data.active_color).toBe("red");
+      expect(result.data.current_player).toBe("bob");
     });
 
     test("incluye ganador y puntajes cuando la partida termino", async () => {

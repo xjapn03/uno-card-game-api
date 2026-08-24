@@ -57,6 +57,25 @@ describe("card-play.validator (funcion pura)", () => {
       expect(isCardPlayable({ color: "wild", value: "wild" }, topCard)).toBe(true);
     });
 
+    test("sobre un comodin CON color activo obliga a ese color (o comodin)", () => {
+      // Arrange
+      const topCard = { color: "wild", value: "wild" };
+      const activeColor = "red";
+
+      // Act / Assert
+      expect(isCardPlayable({ color: "red", value: "5" }, topCard, activeColor)).toBe(true);
+      expect(isCardPlayable({ color: "wild", value: "wild4" }, topCard, activeColor)).toBe(true);
+      expect(isCardPlayable({ color: "blue", value: "7" }, topCard, activeColor)).toBe(false);
+    });
+
+    test("sin color activo sobre un comodin, cualquier carta es jugable (backward compat)", () => {
+      // Arrange
+      const topCard = { color: "wild", value: "wild" };
+
+      // Act / Assert
+      expect(isCardPlayable({ color: "blue", value: "7" }, topCard, null)).toBe(true);
+    });
+
     test("es jugable cuando no hay carta superior (primer turno)", () => {
       // Arrange / Act / Assert
       expect(isCardPlayable({ color: "red", value: "3" }, null)).toBe(true);

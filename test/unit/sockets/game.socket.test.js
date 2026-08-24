@@ -37,6 +37,7 @@ const buildHarness = () => {
   const io = {
     on: jest.fn(),
     in: jest.fn((room) => ({ fetchSockets: async () => [...clients.values()] })),
+    fetchSockets: async () => [...clients.values()],
   };
   let connectionHandler;
   io.on.mockImplementation((event, fn) => {
@@ -109,8 +110,8 @@ describe("game.socket (Req. 12 - eventos y broadcast)", () => {
     // Act
     await alice.handlers["play-card"]({ gameId: 2, card: { color: "red", value: "5" } });
 
-    // Assert: llama al service con (gameId, userId del token, carta)
-    expect(playCard).toHaveBeenCalledWith(2, 1, { color: "red", value: "5" });
+    // Assert: llama al service con (gameId, userId del token, carta, chosenColor)
+    expect(playCard).toHaveBeenCalledWith(2, 1, { color: "red", value: "5" }, undefined);
     // Ajuste frontend: el payload publica turno/direccion/mazo/conteo del actor.
     const esperado = {
       user_id: 1,
@@ -124,6 +125,67 @@ describe("game.socket (Req. 12 - eventos y broadcast)", () => {
     };
     expect(alice.emit).toHaveBeenCalledWith("card-played", expect.objectContaining(esperado));
     expect(bob.emit).toHaveBeenCalledWith("card-played", expect.objectContaining(esperado));
+  });
+
+  test("play-card: pasa chosenColor al service cuando se juega un comodin", async () => {
+    // Arrange
+    const { connectionHandler, makeSocket } = buildHarness();
+    const alice = makeSocket("s1", { userId: 1, username: "alice" });
+    connectionHandler(alice);
+    playCard.mockResolvedValue({ success: true, data: { message: "Card played successfully" } });
+    setupEnrichedState();
+
+    // Act
+    await alice.handlers["play-card"]({ gameId: 2, card: { color: "wild", value: "wild" }, chosenColor: "red" });
+
+    // Assert
+    expect(playCard).toHaveBeenCalledWith(2, 1, { color: "wild", value: "wild" }, "red");
+  });
+
+  test("play-card con penalidad: publica el conteo y entrega la mano en privado", async () => {
+    // Arrange
+    const { connectionHandler, makeSocket } = buildHarness();
+    const alice = makeSocket("s1", { userId: 1, username: "alice" });
+    const bob = makeSocket("s2", { userId: 2, username: "bob" });
+    connectionHandler(alice);
+    connectionHandler(bob);
+    playCard.mockResolvedValue({
+      success: true,
+      data: { message: "Card played successfully", penalty: { user_id: 2, card_count: 2 } },
+    });
+    // Bob robo 2: su mano pasa a 3 cartas.
+    setupEnrichedState({ bobCards: 3 });
+
+    // Act
+    await alice.handlers["play-card"]({ gameId: 2, card: { color: "red", value: "draw2" } });
+
+    // Assert: el broadcast NO expone las cartas, solo user_id + card_count
+    const broadcast = alice.emit.mock.calls.find(([event]) => event === "card-played")?.[1] ?? {};
+    expect(broadcast.penalty).toEqual({ user_id: 2, card_count: 2 });
+    expect(broadcast.penalty).not.toHaveProperty("cards");
+    // El afectado (bob) recibe su mano en PRIVADO
+    const handUpdated = bob.emit.mock.calls.find(([event]) => event === "hand-updated")?.[1] ?? {};
+    expect(handUpdated).toEqual({ game_id: 2, hand: expect.any(Array) });
+    expect(handUpdated.hand).toHaveLength(3);
+  });
+
+  test("challenge-uno: entrega la mano del desafiado en privado", async () => {
+    // Arrange
+    const { connectionHandler, makeSocket } = buildHarness();
+    const alice = makeSocket("s1", { userId: 1, username: "alice" });
+    const bob = makeSocket("s2", { userId: 2, username: "bob" });
+    connectionHandler(alice);
+    connectionHandler(bob);
+    challengeUno.mockResolvedValue({ success: true, data: { message: "Challenge successful", challenged: 2, penalty_cards: 2 } });
+    setupEnrichedState({ currentIndex: 0, bobCards: 3, deckLength: 2, direction: -1 });
+
+    // Act
+    await alice.handlers["challenge-uno"]({ gameId: 2, challengedUserId: 2 });
+
+    // Assert: el desafiado (bob) recibe su mano actualizada en privado
+    const handUpdated = bob.emit.mock.calls.find(([event]) => event === "hand-updated")?.[1] ?? {};
+    expect(handUpdated).toEqual({ game_id: 2, hand: expect.any(Array) });
+    expect(handUpdated.hand).toHaveLength(3);
   });
 
   test("play-card: emite 'error' al socket emisor cuando el service falla", async () => {

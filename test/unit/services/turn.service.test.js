@@ -110,6 +110,75 @@ describe("turn.service", () => {
       expect(saved.hands[1]).not.toContainEqual({ color: "red", value: "5" });
       expect(saved.discardPile.at(-1)).toEqual({ color: "red", value: "5" }); // nueva carta superior
       expect(saved.currentIndex).toBe(1); // el turno pasa al jugador 2
+      expect(saved.activeColor).toBe("red"); // una carta normal fija el color activo
+    });
+
+    test("un comodin guarda el color activo elegido (chosenColor)", async () => {
+      // Arrange
+      getState.mockReturnValue(
+        buildState({
+          hands: {
+            1: [{ color: "wild", value: "wild" }, { color: "blue", value: "7" }],
+            2: [{ color: "green", value: "3" }],
+          },
+          discardPile: [{ color: "yellow", value: "2" }],
+        })
+      );
+
+      // Act
+      const result = await playCard(1, 1, { color: "wild", value: "wild" }, "red");
+
+      // Assert
+      expect(result.success).toBe(true);
+      const saved = saveState.mock.calls[0][1];
+      expect(saved.activeColor).toBe("red");
+    });
+
+    test("un comodin sin chosenColor deja el color activo en null (cualquier carta)", async () => {
+      // Arrange
+      getState.mockReturnValue(
+        buildState({
+          hands: {
+            1: [{ color: "wild", value: "wild" }, { color: "blue", value: "7" }],
+            2: [{ color: "green", value: "3" }],
+          },
+          discardPile: [{ color: "yellow", value: "2" }],
+        })
+      );
+
+      // Act
+      await playCard(1, 1, { color: "wild", value: "wild" });
+
+      // Assert
+      const saved = saveState.mock.calls[0][1];
+      expect(saved.activeColor).toBeNull();
+    });
+
+    test("un draw2 informa la penalidad al siguiente jugador", async () => {
+      // Arrange: mazo con 4 cartas para la penalidad de 2
+      getState.mockReturnValue(
+        buildState({
+          deck: [
+            { color: "green", value: "2" },
+            { color: "green", value: "3" },
+            { color: "green", value: "4" },
+            { color: "green", value: "5" },
+          ],
+          hands: {
+            1: [{ color: "red", value: "draw2" }, { color: "blue", value: "9" }],
+            2: [{ color: "green", value: "3" }],
+          },
+        })
+      );
+
+      // Act
+      const result = await playCard(1, 1, { color: "red", value: "draw2" });
+
+      // Assert: penalidad para el jugador 2 (2 cartas) y su mano crece
+      expect(result.success).toBe(true);
+      expect(result.data.penalty).toEqual({ user_id: 2, card_count: 2 });
+      const saved = saveState.mock.calls[0][1];
+      expect(saved.hands[2]).toHaveLength(3);
     });
 
     test("resetea unoCalled del jugador tras jugar (ya no tiene 1 carta)", async () => {
