@@ -55,6 +55,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:-dev-secret}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      # CORS: localhost + IP de red local (para probar desde mobile/dispositivos).
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173,http://192.168.1.11:5173}
     ports:
       # API (HTTP + WebSocket) expuesta al host.
       - "3000:3000"
@@ -65,7 +67,32 @@ services:
       start_period: 25s
       retries: 3
 
+  # --- Frontend (SPA Vite -> nginx) ------------------------------------------
+  frontend:
+    build:
+      context: ../uno-capstone-frontend
+      dockerfile: Dockerfile
+      args:
+        # La IP de red local permite acceder desde mobile/otros dispositivos
+        # de la LAN; tambien funciona desde la PC via esa misma IP.
+        VITE_API_URL: http://192.168.1.11:3000/api
+        VITE_SOCKET_URL: http://192.168.1.11:3000
+    container_name: uno-frontend
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "5173:80" # nginx (SPA) expuesto al host
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
   # --- Observabilidad: Grafana Loki + Promtail + Grafana ------------------
+  # Detras de --profile observability: para pruebas de usuario no arrancan.
+  #   docker compose --profile observability up -d
   # Flujo de logs: uno-api (stdout JSON) -> promtail (lee docker.sock) -> loki
   # -> grafana (UI en http://localhost:3001, admin/admin).
 
@@ -73,7 +100,7 @@ services:
     image: grafana/loki:2.9.10
     container_name: uno-loki
     restart: unless-stopped
-    depends_on: []
+    profiles: ["observability"]
     ports:
       - "3100:3100" # API de Loki (para consultas/curl)
     volumes:
@@ -85,6 +112,7 @@ services:
     image: grafana/promtail:2.9.10
     container_name: uno-promtail
     restart: unless-stopped
+    profiles: ["observability"]
     depends_on:
       - loki
     volumes:
@@ -96,6 +124,7 @@ services:
     image: grafana/grafana:10.4.5
     container_name: uno-grafana
     restart: unless-stopped
+    profiles: ["observability"]
     depends_on:
       - loki
     environment:
