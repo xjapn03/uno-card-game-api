@@ -7,6 +7,7 @@ import { env } from "./config/env.js";
 import { logger } from "./config/logger.js";
 import { errorHandler } from "./middlewares/error.middleware.js";
 import { memoize } from "./middlewares/memoize.js";
+import { invalidateOnWrite } from "./middlewares/cache-invalidate.js";
 
 export const app = express();
 
@@ -47,6 +48,11 @@ app.get("/api/cache-stats", (_req, res) => {
 });
 
 app.use(cacheMiddleware);
+
+// Invalidacion por escritura: ante un POST/PUT/DELETE exitoso se limpia la
+// cache, evitando que los GET de la partida queden stale (p. ej. /players
+// tras /ready, o /games/:id tras /start). En test el cache esta desactivado.
+app.use(invalidateOnWrite(cacheMiddleware));
 
 app.use("/api", apiRoutes);
 
