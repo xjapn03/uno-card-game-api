@@ -85,7 +85,9 @@ services:
     ports:
       - "5173:80" # nginx (SPA) expuesto al host
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost/"]
+      # 127.0.0.1 (no "localhost") para evitar resolver a ::1: nginx escucha
+      # en IPv4 y wget a ::1 daba "connection refused".
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
       interval: 30s
       timeout: 5s
       retries: 3
