@@ -19,8 +19,14 @@ const { updateGameById } = await import("../../../src/repositories/game.reposito
 const { findPlayerByUserId } = await import("../../../src/repositories/player.repository.js");
 const { createScore } = await import("../../../src/repositories/score.repository.js");
 const { saveState } = await import("../../../src/repositories/game-state.repository.js");
-const { findWinner, cardScore, calculateScores, checkAndFinishGame } =
-  await import("../../../src/services/game-status.service.js");
+const {
+  findWinner,
+  cardScore,
+  calculateScores,
+  checkAndFinishGame,
+  finishGameWithWinner,
+  finishGameNoWinner,
+} = await import("../../../src/services/game-status.service.js");
 
 const buildState = (overrides = {}) => ({
   deck: [],
@@ -149,6 +155,50 @@ describe("game-status.service", () => {
       const saved = saveState.mock.calls[0][1];
       expect(saved.status).toBe("finished");
       expect(saved.winnerId).toBe(1);
+    });
+  });
+
+  describe("finishGameWithWinner (reuso: abandono con <2 jugadores)", () => {
+    test("declara ganador, persiste el score y el estado final", async () => {
+      // Arrange: jugador 1 es el ultimo que quedo; jugador 2 se fue (sin mano)
+      const state = buildState({
+        playersOrder: [1],
+        hands: { 1: [{ color: "red", value: "5" }] },
+      });
+      updateGameById.mockResolvedValue({ id: 1, status: "finished" });
+      findPlayerByUserId.mockResolvedValue({ id: 10, userId: 1 });
+      createScore.mockResolvedValue({ id: 1 });
+
+      // Act
+      const result = await finishGameWithWinner(1, state, 1);
+
+      // Assert
+      expect(result).toEqual({ gameOver: true, winnerId: 1, total: 0 });
+      expect(updateGameById).toHaveBeenCalledWith(1, { status: "finished" });
+      expect(createScore).toHaveBeenCalledWith({ playerId: 10, gameId: 1, score: 0 });
+      const saved = saveState.mock.calls[0][1];
+      expect(saved.status).toBe("finished");
+      expect(saved.winnerId).toBe(1);
+      expect(saved.scores).toBe(0);
+    });
+  });
+
+  describe("finishGameNoWinner (0 jugadores tras abandono)", () => {
+    test("finaliza la partida sin ganador ni score", async () => {
+      // Arrange: no queda ningun jugador
+      const state = buildState({ playersOrder: [], hands: {} });
+      updateGameById.mockResolvedValue({ id: 1, status: "finished" });
+
+      // Act
+      const result = await finishGameNoWinner(1, state);
+
+      // Assert
+      expect(result).toEqual({ gameOver: true, winnerId: null });
+      expect(updateGameById).toHaveBeenCalledWith(1, { status: "finished" });
+      expect(createScore).not.toHaveBeenCalled();
+      const saved = saveState.mock.calls[0][1];
+      expect(saved.status).toBe("finished");
+      expect(saved.winnerId).toBeUndefined();
     });
   });
 });

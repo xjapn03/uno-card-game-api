@@ -14,6 +14,9 @@ jest.unstable_mockModule("../../../src/services/uno-call.service.js", () => ({
   sayUno: jest.fn(),
   challengeUno: jest.fn(),
 }));
+jest.unstable_mockModule("../../../src/services/game-session.service.js", () => ({
+  leaveGame: jest.fn(),
+}));
 // Ajuste frontend: withTurnInfo lee el estado en memoria (getState) y resuelve
 // el username del jugador en turno (findUserById). Se mockean para aislar.
 jest.unstable_mockModule("../../../src/repositories/game-state.repository.js", () => ({
@@ -26,6 +29,7 @@ jest.unstable_mockModule("../../../src/repositories/user.repository.js", () => (
 const { dealCardsForGame } = await import("../../../src/services/deck.service.js");
 const { playCard, drawCard } = await import("../../../src/services/turn.service.js");
 const { sayUno, challengeUno } = await import("../../../src/services/uno-call.service.js");
+const { leaveGame } = await import("../../../src/services/game-session.service.js");
 const { getState } = await import("../../../src/repositories/game-state.repository.js");
 const { findUserById } = await import("../../../src/repositories/user.repository.js");
 const { registerGameSocketHandlers } = await import("../../../src/sockets/game.socket.js");
@@ -264,6 +268,55 @@ describe("game.socket (Req. 12 - eventos y broadcast)", () => {
       expect.objectContaining({ user: "alice", current_player: "bob", direction: 1, deck_remaining: 3, cards: 2 })
     );
     expect(bob.emit).toHaveBeenCalledWith("cards-dealt", expect.objectContaining({ current_player: "bob" }));
+  });
+
+  test("leave: delega en leaveGame y emite 'player-left' a la sala (con game_over si termino)", async () => {
+    // Arrange
+    const { connectionHandler, makeSocket } = buildHarness();
+    const alice = makeSocket("s1", { userId: 1, username: "alice" });
+    const bob = makeSocket("s2", { userId: 2, username: "bob" });
+    connectionHandler(alice);
+    connectionHandler(bob);
+    leaveGame.mockResolvedValue({
+      success: true,
+      data: { message: "User left the game successfully", game_over: true, winner: 2, score: 0 },
+    });
+    // Tras el abandono de alice, el estado queda con bob como unico jugador.
+    setupEnrichedState({ currentIndex: 1, bobCards: 2 });
+
+    // Act
+    await alice.handlers.leave(2);
+
+    // Assert: delega con el userId del token y notifica a la sala
+    expect(leaveGame).toHaveBeenCalledWith(2, 1);
+    expect(alice.emit).toHaveBeenCalledWith(
+      "player-left",
+      expect.objectContaining({
+        user_id: 1,
+        user: "alice",
+        game_over: true,
+        winner: 2,
+        current_player: "bob",
+        direction: 1,
+        deck_remaining: 3,
+        cards: 2,
+      })
+    );
+    expect(bob.emit).toHaveBeenCalledWith("player-left", expect.objectContaining({ game_over: true, winner: 2 }));
+  });
+
+  test("leave: emite 'error' al socket emisor cuando el service falla", async () => {
+    // Arrange
+    const { connectionHandler, makeSocket } = buildHarness();
+    const alice = makeSocket("s1", { userId: 1, username: "alice" });
+    connectionHandler(alice);
+    leaveGame.mockResolvedValue({ success: false, statusCode: 404, errors: ["El usuario no esta en el juego."] });
+
+    // Act
+    await alice.handlers.leave(2);
+
+    // Assert: solo al emisor, sin broadcast
+    expect(alice.emit).toHaveBeenCalledWith("error", { statusCode: 404, errors: ["El usuario no esta en el juego."] });
   });
 
   test("withTurnInfo: sin estado repartido, el payload se emite sin enriquecer", async () => {

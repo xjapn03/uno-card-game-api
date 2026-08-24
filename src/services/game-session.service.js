@@ -12,9 +12,20 @@ import {
   countPlayersInGame,
 } from "../repositories/game-player.repository.js";
 import {
+  getState,
+  saveState,
+  removePlayerFromState,
+  recordLeaver,
+  hasLeft,
+} from "../repositories/game-state.repository.js";
+import {
   createPlayer,
   findPlayerByUserId,
 } from "../repositories/player.repository.js";
+import {
+  finishGameWithWinner,
+  finishGameNoWinner,
+} from "./game-status.service.js";
 import { validateCreateGameData } from "../validators/game-session.validator.js";
 import { Either } from "../monads/either.monad.js";
 import { ok, fail, toContract } from "../monads/result.js";
@@ -86,6 +97,10 @@ export const joinGame = async (gameId, user) => {
         ? fail(409, ["El usuario ya esta en el juego."])
         : ok(game);
     },
+    async (game) =>
+      hasLeft(gameId, user.userId)
+        ? fail(409, ["No puedes volver a unirte a una partida que abandonaste."])
+        : ok(game),
     async () => {
       await ensurePlayerForUser(user);
       await addPlayerToGame(gameId, user.userId);
@@ -164,6 +179,45 @@ export const leaveGame = async (gameId, user) => {
     },
     async () => {
       await removePlayerFromGame(gameId, user.userId);
+      recordLeaver(gameId, user.userId);
+
+      // Partida ya repartida (estado en memoria): se quita al jugador del
+      // estado. Si quedan menos de 2, el ultimo que quedo GANA y la partida
+      // termina (o termina sin ganador si no quedo nadie).
+      const state = getState(gameId);
+      if (state) {
+        const nextState = removePlayerFromState(state, user.userId);
+        saveState(gameId, nextState);
+
+        if (nextState.playersOrder.length < 2) {
+          if (nextState.playersOrder.length === 1) {
+            const { winnerId, total } = await finishGameWithWinner(
+              gameId,
+              nextState,
+              nextState.playersOrder[0]
+            );
+            return ok({
+              message: "User left the game successfully",
+              game_over: true,
+              winner: winnerId,
+              score: total,
+            });
+          }
+          await finishGameNoWinner(gameId, nextState);
+          return ok({ message: "User left the game successfully", game_over: true });
+        }
+
+        return ok({ message: "User left the game successfully" });
+      }
+
+      // Sin partida repartida (sala waiting): si quedan menos de 2 jugadores
+      // la partida no puede arrancar -> se finaliza para que no quede colgada.
+      const remaining = await countPlayersInGame(gameId);
+      if (remaining < 2) {
+        await updateGameById(gameId, { status: "finished" });
+        return ok({ message: "User left the game successfully", game_over: true });
+      }
+
       return ok({ message: "User left the game successfully" });
     }
   );

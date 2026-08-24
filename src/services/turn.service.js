@@ -189,12 +189,18 @@ export const playCard = async (gameId, userId, cardPlayed, chosenColor) => {
  *   (hasPlayableCard), detenemos la iteracion en el PRIMER yield con .next()
  *   y no recorremos el resto de la mano. Con un .filter normal recorreriamos
  *   todo el array aunque la primera carta ya fuera valida.
+ *
+ * `activeColor`: si la carta superior es un comodin, una carta (no comodin)
+ * solo es jugable cuando su color coincide con el color activo elegido. Pasar
+ * el color activo evita que una carta de otro color se considere jugable
+ * sobre un comodin (fix: el robo quedaba bloqueado con un wild en la pila).
  * @param {Array<{color,value}>} hand
  * @param {{color,value}|null} topCard
+ * @param {string|null} [activeColor=null]
  */
-export function* findPlayableCards(hand, topCard) {
+export function* findPlayableCards(hand, topCard, activeColor) {
   for (const card of hand) {
-    if (isCardPlayable(card, topCard)) {
+    if (isCardPlayable(card, topCard, activeColor)) {
       yield card;
     }
   }
@@ -206,9 +212,10 @@ export function* findPlayableCards(hand, topCard) {
  * la primera coincidencia (no recorre toda la mano si no hace falta).
  * @param {Array<{color,value}>} hand
  * @param {{color,value}|null} topCard
+ * @param {string|null} [activeColor=null]
  */
-export const hasPlayableCard = (hand, topCard) =>
-  !findPlayableCards(hand, topCard).next().done;
+export const hasPlayableCard = (hand, topCard, activeColor) =>
+  !findPlayableCards(hand, topCard, activeColor).next().done;
 
 /**
  * Si el mazo esta vacio, recicla la pila de descarte como nuevo mazo:
@@ -302,7 +309,9 @@ export const drawCard = async (gameId, userId) => {
     (state) => {
       const hand = state.hands[userId] || [];
       const topCard = state.discardPile[state.discardPile.length - 1] || null;
-      return hasPlayableCard(hand, topCard)
+      // El color activo importa cuando la superior es un comodin: una carta de
+      // otro color NO es jugable, asi que robar es la unica opcion.
+      return hasPlayableCard(hand, topCard, state.activeColor)
         ? fail(409, ["Debes jugar una carta jugable en lugar de robar."])
         : ok(state);
     },

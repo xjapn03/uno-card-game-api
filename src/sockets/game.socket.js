@@ -1,6 +1,7 @@
 import { dealCardsForGame } from "../services/deck.service.js";
 import { playCard, drawCard } from "../services/turn.service.js";
 import { sayUno, challengeUno } from "../services/uno-call.service.js";
+import { leaveGame } from "../services/game-session.service.js";
 import { getState } from "../repositories/game-state.repository.js";
 import { findUserById } from "../repositories/user.repository.js";
 
@@ -153,6 +154,22 @@ export const registerGameSocketHandlers = (io) => {
           hand: state?.hands[challengedUserId] ?? [],
         });
         return notifyRoom(io, gameId, "uno-challenged", payload);
+      }
+      return socket.emit("error", { statusCode: result.statusCode, errors: result.errors });
+    });
+
+    // Abandonar la partida: se informa a la sala (player-left) y, si quedaron
+    // menos de 2 jugadores, el ultimo que quedo gana y la partida termina
+    // (el payload trae game_over/winner para que el frontend muestre el fin).
+    socket.on("leave", async (gameId) => {
+      const result = await leaveGame(gameId, userId);
+      if (result.success) {
+        const payload = await withTurnInfo(gameId, userId, {
+          user_id: userId,
+          user: username,
+          ...result.data,
+        });
+        return notifyRoom(io, gameId, "player-left", payload);
       }
       return socket.emit("error", { statusCode: result.statusCode, errors: result.errors });
     });

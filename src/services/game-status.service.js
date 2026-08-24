@@ -63,6 +63,45 @@ export const calculateScores = (state, winnerId) => {
 };
 
 /**
+ * Finaliza la partida declarando a `winnerId` como ganador (Req. 7 y
+ * abandono con menos de 2 jugadores). Reutilizado por checkAndFinishGame
+ * (ganador por mano vacia) y por leaveGame (ganador por abandono del resto).
+ *
+ * Persiste games.status = "finished", un score en la BD (si el ganador tiene
+ * Player) y el estado final en memoria (winnerId + scores).
+ * @param {number|string} gameId
+ * @param {Object} state - estado de la partida (con la mano del ganador).
+ * @param {number} winnerId - jugador que gana.
+ * @returns {Promise<{gameOver: boolean, winnerId: number, total: number}>}
+ */
+export const finishGameWithWinner = async (gameId, state, winnerId) => {
+  const { total } = calculateScores(state, winnerId);
+
+  await updateGameById(gameId, { status: "finished" });
+  const player = await findPlayerByUserId(winnerId);
+  if (player) {
+    await createScore({ playerId: player.id, gameId: Number(gameId), score: total });
+  }
+
+  saveState(gameId, { ...state, status: "finished", winnerId, scores: total });
+
+  return { gameOver: true, winnerId, total };
+};
+
+/**
+ * Finaliza la partida SIN ganador (p. ej. quedaron 0 jugadores tras un
+ * abandono). No registra score: no hay a quien atribuirselo.
+ * @param {number|string} gameId
+ * @param {Object} state
+ * @returns {Promise<{gameOver: boolean, winnerId: null}>}
+ */
+export const finishGameNoWinner = async (gameId, state) => {
+  await updateGameById(gameId, { status: "finished" });
+  saveState(gameId, { ...state, status: "finished" });
+  return { gameOver: true, winnerId: null };
+};
+
+/**
  * Verifica si hay ganador y, de haberlo, finaliza la partida (Req. 7).
  * Se invoca al final de playCard.
  * @param {number|string} gameId
@@ -73,17 +112,5 @@ export const checkAndFinishGame = async (gameId, state) => {
   const winnerId = findWinner(state).next().value;
   if (!winnerId) return { gameOver: false };
 
-  const { total } = calculateScores(state, winnerId);
-
-  // Persistir el resultado final en la BD (games.status -> finished + score).
-  await updateGameById(gameId, { status: "finished" });
-  const player = await findPlayerByUserId(winnerId);
-  if (player) {
-    await createScore({ playerId: player.id, gameId: Number(gameId), score: total });
-  }
-
-  // Guardar el estado final en memoria para consultas (Req. 8).
-  saveState(gameId, { ...state, status: "finished", winnerId, scores: total });
-
-  return { gameOver: true, winnerId, total };
+  return finishGameWithWinner(gameId, state, winnerId);
 };
