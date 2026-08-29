@@ -4,7 +4,7 @@ dotenv.config();
 
 /**
  * Parsea CORS_ORIGIN: soporta una lista separada por comas (p. ej.
- * "http://localhost:5173,http://192.168.1.11:5173") para permitir el acceso
+ * "http://localhost:5173,http://192.168.0.10:5173") para permitir el acceso
  * de dispositivos de la red local durante el desarrollo. Un solo origen se
  * devuelve como string; sin valor, el comodin "*".
  */
