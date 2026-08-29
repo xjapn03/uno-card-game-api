@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import morgan from "morgan";
+import helmet from "helmet";
 import apiRoutes from "./routes/index.js";
 import { env } from "./config/env.js";
 import { logger } from "./config/logger.js";
@@ -18,6 +19,16 @@ export const app = express();
 
 // No exponer el encabezado X-Powered-By (evita divulgar la version de Express).
 app.disable("x-powered-by");
+
+// H26: encabezados de seguridad por defecto (CSP, nosniff, frame-options, etc.).
+// La API responde JSON (no HTML), asi que el CSP por defecto no bloquea nada
+// del lado del cliente; es defensa en profundidad para cualquier contenido
+// reflejado y para navegadores antiguos.
+app.use(helmet());
+
+// Detras de nginx (docker-compose) el rate limiter (H27) debe honrar
+// X-Forwarded-For: solo se confia en el salto inmediato (el proxy de la SPA).
+app.set("trust proxy", 1);
 
 // CORS restringido a un origen configurable; por defecto abierto para desarrollo.
 app.use(cors({ origin: env.corsOrigin }));
