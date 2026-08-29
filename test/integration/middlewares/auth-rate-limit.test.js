@@ -3,6 +3,8 @@ import request from "supertest";
 
 // H27: el rate limiter de /auth/* se testea aislado: los services se mockean
 // para que el 429 solo pueda venir del limiter (no de la logica de login).
+// NOTA: los tests comparten la ventana del limiter (misma app/IP), por eso
+// el orden importa: exitosos -> fallos -> persistencia.
 jest.unstable_mockModule("jsonwebtoken", () => {
   const verify = jest.fn();
   return { __esModule: true, default: { verify }, verify };
@@ -22,57 +24,74 @@ jest.unstable_mockModule("../../../src/services/user.service.js", () => ({
 const { loginUser, registerUser } = await import("../../../src/services/user.service.js");
 const { app } = await import("../../../src/app.js");
 
+const failedLogin = { success: false, statusCode: 401, errors: ["Credenciales invalidas."] };
+const okLogin = {
+  success: true,
+  message: "ok",
+  token: "token",
+  user: { username: "alice" },
+};
+
+const loginAttempt = (password = "incorrecta") =>
+  request(app).post("/api/auth/login").send({ username: "alice", password });
+
 describe("rate limiting en /api/auth (H27)", () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  test("login y register comparten el limite: el 21ro request recibe 429", async () => {
-    // Arrange: ambos services responden exito mientras el limiter lo permita.
+  test("los flujos EXITOSOS no consumen el presupuesto (skipSuccessfulRequests)", async () => {
+    // Arrange: register y login exitosos (el registro real hace auto-login,
+    // ~2 requests por usuario).
     registerUser.mockResolvedValue({ success: true, message: "User registered successfully" });
-    loginUser.mockResolvedValue({
-      success: true,
-      message: "ok",
-      token: "token",
-      user: { username: "alice" },
-    });
+    loginUser.mockResolvedValue(okLogin);
 
-    // Act: 20 registros dentro del limite (todos 201).
-    for (let i = 0; i < 20; i += 1) {
-      const res = await request(app).post("/api/auth/register").send({
+    // Act: 30 registros + 30 logins exitosos.
+    for (let i = 0; i < 30; i += 1) {
+      const reg = await request(app).post("/api/auth/register").send({
         username: `user_${i}`,
         email: `user_${i}@example.com`,
         password: "password123",
       });
-      expect(res.status).toBe(201);
+      expect(reg.status).toBe(201);
+      const log = await loginAttempt("password123");
+      expect(log.status).toBe(200);
     }
-    expect(registerUser).toHaveBeenCalledTimes(20);
 
-    // El 21ro request (login) supera el limite compartido -> 429 con el shape
-    // { errors } de la API, sin llegar al controller.
-    const blocked = await request(app).post("/api/auth/login").send({
-      username: "alice",
-      password: "password123",
-    });
+    // Assert: un intento FALLIDO despues de todo eso sigue siendo 401
+    // (el presupuesto solo se consume con fallos, no con exito).
+    loginUser.mockResolvedValue(failedLogin);
+    expect((await loginAttempt()).status).toBe(401);
+  });
+
+  test("tras 20 intentos FALLIDOS de login, el siguiente recibe 429", async () => {
+    // Arrange: el servicio rechaza las credenciales (401) -> cuentan como fallo.
+    // El test anterior dejo 1 fallo contado, asi que 19 completan los 20.
+    loginUser.mockResolvedValue(failedLogin);
+
+    // Act: 19 intentos fallidos (1 previo + 19 = 20 dentro del limite).
+    for (let i = 0; i < 19; i += 1) {
+      expect((await loginAttempt()).status).toBe(401);
+    }
+    expect(loginUser).toHaveBeenCalledTimes(19);
+
+    // El siguiente intento fallido supera el limite -> 429 con shape { errors }.
+    const blocked = await loginAttempt();
     expect(blocked.status).toBe(429);
     expect(Array.isArray(blocked.body.errors)).toBe(true);
-    expect(loginUser).not.toHaveBeenCalled();
-    // El encabezado estandar de rate limit queda visible para el cliente.
+    expect(loginUser).toHaveBeenCalledTimes(19); // no llega al controller
     expect(Number(blocked.headers["ratelimit-remaining"])).toBe(0);
   });
 
-  test("el contador persiste dentro de la ventana (no se reinicia por request)", async () => {
-    // Arrange: la ventana sigue activa tras el test anterior (misma app/IP).
-    loginUser.mockResolvedValue({ success: true, message: "ok", token: "t", user: {} });
+  test("el contador de fallos persiste dentro de la ventana", async () => {
+    // Arrange: el test anterior dejo los 20 fallos contados (misma app/IP).
+    loginUser.mockResolvedValue(failedLogin);
 
-    // Act
-    const res = await request(app).post("/api/auth/login").send({
-      username: "alice",
-      password: "password123",
-    });
+    // Act: un fallo mas dentro de la ventana sigue bloqueado.
+    const blocked = await loginAttempt();
 
-    // Assert: sigue bloqueado (el contador no se reinicia entre requests).
-    expect(res.status).toBe(429);
+    // Assert: el contador no se reinicia entre requests.
+    expect(blocked.status).toBe(429);
     expect(loginUser).not.toHaveBeenCalled();
   });
 });
