@@ -8,7 +8,7 @@
 
 
 
-[![Tests](https://img.shields.io/badge/tests-613%20%7C%2044%20suites-blue)](package.json)
+[![Tests](https://img.shields.io/badge/tests-622%20%7C%2045%20suites-blue)](package.json)
 [![Coverage](https://img.shields.io/badge/coverage->80%25-brightgreen)](sonar-project.properties)
 [![Jest Tests](https://img.shields.io/badge/testing-Jest-C21325?logo=jest&logoColor=white)](package.json)
 [![HTTP Testing](https://img.shields.io/badge/HTTP_Tests-Supertest-28A745)](package.json)
@@ -635,8 +635,8 @@ frontends o llamadas entre backends, no para testear el propio servidor.
 
 ```bash
 npm test -- --coverage
-# 613 tests en 44 suites
-# Coverage: 97.67% statements / 98.13% lines / 88.35% branches
+# 622 tests en 45 suites
+# Coverage: 97.7% statements / 98.15% lines / 88.33% branches
 ```
 
 Jest genera `coverage/lcov.info`, consumido por **SonarCloud** en el pipeline de CI.
@@ -825,7 +825,7 @@ npm run dev
 |---|---|
 | `npm run dev` | Servidor con nodemon + seed automatico |
 | `npm start` | Servidor en produccion |
-| `npm test` | 613 tests (44 suites) |
+| `npm test` | 622 tests (45 suites) |
 | `npm test -- --coverage` | Tests + reporte de cobertura |
 | `npx jest test/unit` | Solo tests unitarios |
 | `npx jest test/integration` | Solo tests de integracion |
