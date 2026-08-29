@@ -51,7 +51,9 @@ services:
       DB_NAME: ${DB_NAME:-uno_capstone}
       DB_USER: ${DB_USER:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
-      DB_SEED: ${DB_SEED:-true}       # true: trunca y siembra datos de prueba
+      DB_SEED: ${DB_SEED:-false}       # H52: false por defecto; el seed es idempotente
+                                       # (no borra datos). Reset total EXPLICITO:
+                                       # DB_SEED=true DB_RESET=true (solo dev).
       JWT_SECRET: ${JWT_SECRET:-dev-secret}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
       LOG_LEVEL: ${LOG_LEVEL:-info}
