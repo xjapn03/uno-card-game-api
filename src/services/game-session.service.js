@@ -7,6 +7,7 @@ import {
   addPlayerToGame,
   removePlayerFromGame,
   findParticipation,
+  findPlayersByGame,
   markPlayerReady,
   areAllPlayersReady,
   countPlayersInGame,
@@ -175,13 +176,13 @@ export const leaveGame = async (gameId, user) => {
         game.status === "finished"
           ? fail(409, ["No se puede abandonar un juego finalizado."])
           : ok(game),
-      async () => {
+      async (game) => {
         const participation = await findParticipation(user.userId, gameId);
         return participation
-          ? ok(participation)
+          ? ok({ game, participation })
           : fail(404, ["El usuario no esta en el juego."]);
       },
-      async () => {
+      async ({ game }) => {
         await removePlayerFromGame(gameId, user.userId);
         recordLeaver(gameId, user.userId);
 
@@ -220,6 +221,17 @@ export const leaveGame = async (gameId, user) => {
         if (remaining < 2) {
           await updateGameById(gameId, { status: "finished" });
           return ok({ message: "User left the game successfully", game_over: true });
+        }
+
+        // H34: si el CREADOR abandona la sala waiting, la creacion se
+        // transfiere al jugador que lleva mas tiempo (findPlayersByGame ordena
+        // por joinedAt ASC). Sin esto la partida quedaria huerfana: solo el
+        // creador puede iniciarla (startGame).
+        if (game.status === "waiting" && game.creatorId === user.userId) {
+          const participations = await findPlayersByGame(gameId);
+          if (participations.length > 0) {
+            await updateGameById(gameId, { creatorId: participations[0].userId });
+          }
         }
 
         return ok({ message: "User left the game successfully" });

@@ -260,10 +260,17 @@ export const registerGameSocketHandlers = (io) => {
     // menos de 2 jugadores, el ultimo que quedo gana y la partida termina
     // (el payload trae game_over/winner para que el frontend muestre el fin).
     // leaveGame espera el OBJETO user (igual que el controller HTTP), no el id.
-    socket.on("leave", async (gameId) => {
+    // H33: el handler acepta un callback de ACK para que el cliente navegue
+    // SOLO despues de que el servidor proceso el abandono.
+    socket.on("leave", async (gameId, ack) => {
       // Abandono explicito: se cancela cualquier auto-leave pendiente.
       cancelPendingLeave(userId, gameId);
       const result = await leaveGame(gameId, socket.data.user);
+
+      if (typeof ack === "function") {
+        ack({ success: result.success, statusCode: result.statusCode, errors: result.errors });
+      }
+
       if (result.success) {
         const payload = await withTurnInfo(gameId, userId, {
           user_id: userId,
@@ -272,7 +279,11 @@ export const registerGameSocketHandlers = (io) => {
         });
         return notifyRoom(io, gameId, "player-left", payload);
       }
-      return socket.emit("error", { statusCode: result.statusCode, errors: result.errors });
+      // Sin ack (clientes viejos / tests): el error viaja como evento.
+      if (typeof ack !== "function") {
+        return socket.emit("error", { statusCode: result.statusCode, errors: result.errors });
+      }
+      return undefined;
     });
 
     // Desconexion (H15): cierre de pestana o perdida de red sin "leave".

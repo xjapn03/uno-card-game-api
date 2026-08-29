@@ -367,6 +367,49 @@ describe("game.socket (Req. 12 - eventos y broadcast)", () => {
     expect(alice.emit).toHaveBeenCalledWith("error", { statusCode: 404, errors: ["El usuario no esta en el juego."] });
   });
 
+  test("leave: con ACK, confirma el resultado por callback y NO emite 'error' (H33)", async () => {
+    // Arrange
+    const { connectionHandler, makeSocket } = buildHarness();
+    const alice = makeSocket("s1", { userId: 1, username: "alice" });
+    connectionHandler(alice);
+    leaveGame.mockResolvedValue({ success: true, data: { message: "User left the game successfully" } });
+    const ack = jest.fn();
+
+    // Act: el cliente moderno pasa el callback de confirmacion.
+    await alice.handlers.leave(2, ack);
+
+    // Assert: el ack recibe el resultado del service; el 'player-left' sigue
+    // emitiendose a la sala.
+    expect(ack).toHaveBeenCalledWith({ success: true });
+    expect(alice.emit).toHaveBeenCalledWith(
+      "player-left",
+      expect.objectContaining({ user_id: 1, user: "alice" })
+    );
+  });
+
+  test("leave: con ACK y fallo, el error viaja SOLO por el callback (H33)", async () => {
+    // Arrange
+    const { connectionHandler, makeSocket } = buildHarness();
+    const alice = makeSocket("s1", { userId: 1, username: "alice" });
+    connectionHandler(alice);
+    leaveGame.mockResolvedValue({ success: false, statusCode: 404, errors: ["El usuario no esta en el juego."] });
+    const ack = jest.fn();
+
+    // Act
+    await alice.handlers.leave(2, ack);
+
+    // Assert: sin doble entrega — el error va por el ack, no por el evento.
+    expect(ack).toHaveBeenCalledWith({
+      success: false,
+      statusCode: 404,
+      errors: ["El usuario no esta en el juego."],
+    });
+    expect(alice.emit).not.toHaveBeenCalledWith("error", {
+      statusCode: 404,
+      errors: ["El usuario no esta en el juego."],
+    });
+  });
+
   test("withTurnInfo: sin estado repartido, el payload se emite sin enriquecer", async () => {
     // Arrange
     const { connectionHandler, makeSocket } = buildHarness();
