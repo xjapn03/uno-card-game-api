@@ -187,9 +187,26 @@ export const registerGameSocketHandlers = (io) => {
     // Robar una carta (Req. 3).
     socket.on("draw-card", async (gameId) => {
       const result = await drawCard(gameId, userId);
-      await respond(socket, io, gameId, result, "card-drawn", async (data) =>
-        withTurnInfo(gameId, userId, { user_id: userId, user: username, ...data })
-      );
+      if (result.success) {
+        // H25: la carta robada NO viaja en el broadcast de sala (un rival no
+        // debe conocerla). La sala recibe solo informacion publica (turno,
+        // mazo, conteo); el jugador recibe su mano completa en PRIVADO via
+        // hand-updated (mismo canal que las penalidades).
+        const publicPayload = await withTurnInfo(gameId, userId, {
+          user_id: userId,
+          user: username,
+          message: result.data.message,
+        });
+        await notifyRoom(io, gameId, "card-drawn", publicPayload);
+
+        const state = getState(gameId);
+        await notifyUser(io, userId, "hand-updated", {
+          game_id: gameId,
+          hand: state?.hands[userId] ?? [],
+        });
+        return;
+      }
+      return socket.emit("error", { statusCode: result.statusCode, errors: result.errors });
     });
 
     // Decir UNO (Req. 4). El turno/mazo no cambian: se mantiene el payload simple.

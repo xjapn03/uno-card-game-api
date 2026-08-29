@@ -598,7 +598,38 @@ describe("game-state.service", () => {
       const result = await getGameHistory(2);
 
       // Assert
-      expect(result).toEqual({ success: true, data: { game_id: 2, turn_history: history } });
+      // H25: el historial PUBLICO omite la carta robada en las entradas draw.
+      expect(result).toEqual({
+        success: true,
+        data: {
+          game_id: 2,
+          turn_history: [
+            { type: "play", userId: 1, card: { color: "red", value: "5" }, at: "2026-08-22T00:00:00Z" },
+            { type: "draw", userId: 2, at: "2026-08-22T00:01:00Z" },
+          ],
+        },
+      });
+    });
+
+    test("el historial publico nunca expone la carta de una entrada draw (H25)", async () => {
+      // Arrange
+      findGameById.mockResolvedValue({ id: 2, status: "active" });
+      getState.mockReturnValue({
+        turnHistory: [
+          { type: "draw", userId: 3, card: { color: "yellow", value: "9" }, at: "t1" },
+          { type: "challenge", challengerId: 1, challengedUserId: 3, cards: [], at: "t2" },
+        ],
+      });
+
+      // Act
+      const result = await getGameHistory(2);
+
+      // Assert
+      const drawEntry = result.data.turn_history.find((entry) => entry.type === "draw");
+      expect(drawEntry).not.toHaveProperty("card");
+      // Las demas entradas se preservan intactas.
+      const challenge = result.data.turn_history.find((entry) => entry.type === "challenge");
+      expect(challenge).toHaveProperty("challengedUserId");
     });
 
     test("retorna historial vacio cuando la partida recien inicio", async () => {

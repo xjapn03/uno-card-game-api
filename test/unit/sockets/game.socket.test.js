@@ -339,6 +339,41 @@ describe("game.socket (Req. 12 - eventos y broadcast)", () => {
     expect(payload).toEqual(expect.objectContaining({ user: "alice", card: { color: "red", value: "5" } }));
   });
 
+  test("draw-card: la sala NO recibe la carta robada; el jugador la recibe en privado (H25)", async () => {
+    // Arrange
+    const { connectionHandler, makeSocket } = buildHarness();
+    const alice = makeSocket("s1", { userId: 1, username: "alice" });
+    const bob = makeSocket("s2", { userId: 2, username: "bob" });
+    connectionHandler(alice);
+    connectionHandler(bob);
+    drawCard.mockResolvedValue({
+      success: true,
+      data: { message: "Card drawn successfully", card: { color: "green", value: "5" } },
+    });
+    setupEnrichedState({ aliceCards: 3 });
+
+    // Act
+    await alice.handlers["draw-card"](2);
+
+    // Assert: el broadcast de sala NO incluye la carta (solo info publica).
+    const roomPayload = bob.emit.mock.calls.find(([event]) => event === "card-drawn")?.[1] ?? {};
+    expect(roomPayload).toMatchObject({
+      user_id: 1,
+      user: "alice",
+      deck_remaining: 3,
+      cards: 3,
+    });
+    expect(roomPayload).not.toHaveProperty("card");
+
+    // El jugador recibe su mano completa en PRIVADO (canal hand-updated).
+    const handPayload = alice.emit.mock.calls.find(([event]) => event === "hand-updated")?.[1];
+    expect(handPayload).toMatchObject({ game_id: 2 });
+    expect(handPayload.hand).toHaveLength(3);
+
+    // bob NO recibe hand-updated (canal privado).
+    expect(bob.emit.mock.calls.some(([event]) => event === "hand-updated")).toBe(false);
+  });
+
   test("draw-card / say-uno / challenge-uno: delegan en los services con el userId del token", async () => {
     // Arrange
     const { connectionHandler, makeSocket } = buildHarness();

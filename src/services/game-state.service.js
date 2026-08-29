@@ -11,6 +11,15 @@ import { getState } from "../repositories/game-state.repository.js";
 
 const gameNotFound = () => ({ success: false, statusCode: 404, errors: ["Juego no encontrado."] });
 
+// H25: el historial PUBLICO no debe exponer las cartas robadas por otros
+// jugadores. Las entradas "draw" se publican sin el campo card.
+const publicTurnHistory = (history) =>
+  (history ?? []).map((entry) => {
+    if (entry.type !== "draw") return entry;
+    const { card: _card, ...rest } = entry;
+    return rest;
+  });
+
 export const getGameStatus = async (gameId) => {
   const game = await findGameById(gameId);
   if (!game) return gameNotFound();
@@ -56,7 +65,7 @@ export const getGameStatus = async (gameId) => {
       players,
       top_card: memory.discardPile[memory.discardPile.length - 1] || null,
       deck_remaining: memory.deck.length,
-      turn_history: memory.turnHistory,
+      turn_history: publicTurnHistory(memory.turnHistory),
       winner: winnerUser ? winnerUser.username : null,
       scores,
       active_color: memory.activeColor ?? null,
@@ -223,5 +232,5 @@ export const getGameHistory = async (gameId) => {
     };
   }
 
-  return { success: true, data: { game_id: game.id, turn_history: state.turnHistory || [] } };
+  return { success: true, data: { game_id: game.id, turn_history: publicTurnHistory(state.turnHistory) } };
 };
