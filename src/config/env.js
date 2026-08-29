@@ -34,3 +34,26 @@ export const env = {
     password: process.env.DB_PASSWORD || "postgres",
   },
 };
+
+// H24: en produccion las variables criticas son OBLIGATORIAS y no pueden ser
+// los defaults de desarrollo. Fallar rapido en el arranque (no en runtime)
+// evita desplegar con secretos debiles. Se lee process.env en vivo para
+// poder testear el guard.
+export const assertSecureProductionEnv = () => {
+  if (process.env.NODE_ENV !== "production") return;
+
+  if (!process.env.JWT_SECRET || process.env.JWT_SECRET === "dev-secret") {
+    throw new Error(
+      "JWT_SECRET es obligatorio en produccion (y no debe ser el default 'dev-secret')."
+    );
+  }
+  if (!process.env.DB_PASSWORD || process.env.DB_PASSWORD === "postgres") {
+    throw new Error(
+      "DB_PASSWORD es obligatorio en produccion (y no debe ser el default de desarrollo 'postgres')."
+    );
+  }
+};
+
+// Se ejecuta al importar: cualquier import de env aborta el arranque si el
+// entorno de produccion esta mal configurado.
+assertSecureProductionEnv();
