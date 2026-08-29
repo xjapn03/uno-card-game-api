@@ -156,8 +156,8 @@ describe("turn.service", () => {
       expect(saved.activeColor).toBe("red");
     });
 
-    test("un comodin sin chosenColor deja el color activo en null (cualquier carta)", async () => {
-      // Arrange
+    test("un comodin sin chosenColor se rechaza con 400 (H28)", async () => {
+      // Arrange: un cliente malicioso emite play-card con wild pero sin color.
       getState.mockReturnValue(
         buildState({
           hands: {
@@ -169,11 +169,35 @@ describe("turn.service", () => {
       );
 
       // Act
-      await playCard(1, 1, { color: "wild", value: "wild" });
+      const result = await playCard(1, 1, { color: "wild", value: "wild" });
+
+      // Assert: sin chosenColor, activeColor quedaria null y el siguiente
+      // jugador podria tirar CUALQUIER carta sobre el comodin (regla rota).
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(400);
+      expect(result.errors).toContain("Debes elegir un color al jugar un comodin.");
+      expect(saveState).not.toHaveBeenCalled();
+    });
+
+    test("un comodin con chosenColor invalido se rechaza con 400 (H28)", async () => {
+      // Arrange: color inexistente (p. ej. "purple").
+      getState.mockReturnValue(
+        buildState({
+          hands: {
+            1: [{ color: "wild", value: "wild" }, { color: "blue", value: "7" }],
+            2: [{ color: "green", value: "3" }],
+          },
+          discardPile: [{ color: "yellow", value: "2" }],
+        })
+      );
+
+      // Act
+      const result = await playCard(1, 1, { color: "wild", value: "wild" }, "purple");
 
       // Assert
-      const saved = saveState.mock.calls[0][1];
-      expect(saved.activeColor).toBeNull();
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(400);
+      expect(saveState).not.toHaveBeenCalled();
     });
 
     test("un draw2 informa la penalidad al siguiente jugador", async () => {
@@ -748,8 +772,8 @@ describe("turn.service", () => {
         })
       );
 
-      // Act
-      const result = await playCard(1, 1, { color: "wild", value: "wild4" });
+      // Act: wild4 SIEMPRE llega con chosenColor (H28 lo exige).
+      const result = await playCard(1, 1, { color: "wild", value: "wild4" }, "red");
 
       // Assert
       expect(result.success).toBe(true);

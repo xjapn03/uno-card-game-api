@@ -9,7 +9,7 @@
 // extiende este comportamiento con las cartas Skip/Reverse.
 
 import { getState, saveState, appendToHistory, withGameLock } from "../repositories/game-state.repository.js";
-import { isCardPlayable } from "../validators/card-play.validator.js";
+import { isCardPlayable, VALID_CARD_COLORS } from "../validators/card-play.validator.js";
 import { shuffleDeck } from "./deck.service.js";
 import { checkAndFinishGame } from "./game-status.service.js";
 import { Either } from "../monads/either.monad.js";
@@ -111,7 +111,12 @@ export const playCard = async (gameId, userId, cardPlayed, chosenColor) => {
     },
     // paso 4: la carta debe ser jugable sobre la superior (validator puro).
     // Si la superior es un comodin, se valida contra el color activo elegido.
+    // H28: un comodin exige chosenColor valido — sin el, activeColor quedaria
+    // null y el siguiente jugador podria tirar CUALQUIER carta sobre el.
     ({ state, newHand }) => {
+      if (cardPlayed.color === "wild" && !VALID_CARD_COLORS.includes(chosenColor)) {
+        return fail(400, ["Debes elegir un color al jugar un comodin."]);
+      }
       const topCard = state.discardPile[state.discardPile.length - 1] || null;
       return isCardPlayable(cardPlayed, topCard, state.activeColor)
         ? ok({ state, newHand, userId, cardPlayed })
