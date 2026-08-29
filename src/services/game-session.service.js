@@ -9,6 +9,7 @@ import {
   findParticipation,
   findPlayersByGame,
   markPlayerReady,
+  unmarkPlayerReady,
   areAllPlayersReady,
   countPlayersInGame,
 } from "../repositories/game-player.repository.js";
@@ -114,7 +115,8 @@ export const joinGame = async (gameId, user) => {
   return toContract(result);
 };
 
-export const setPlayerReady = async (gameId, user) => {
+// H35: una sola pipeline para ready/unready (solo cambia el flag y el mensaje).
+const updatePlayerReady = async (gameId, user, isReady) => {
   const result = await Either.pipe(
     ok(gameId),
     findGameOrFail,
@@ -125,13 +127,20 @@ export const setPlayerReady = async (gameId, user) => {
         : fail(404, ["El usuario no esta en el juego."]);
     },
     async () => {
-      await markPlayerReady(gameId, user.userId);
-      return ok({ message: "Player ready" });
+      if (isReady) await markPlayerReady(gameId, user.userId);
+      else await unmarkPlayerReady(gameId, user.userId);
+      return ok({ message: isReady ? "Player ready" : "Player not ready" });
     }
   );
 
   return toContract(result);
 };
+
+export const setPlayerReady = (gameId, user) => updatePlayerReady(gameId, user, true);
+
+// H35: desmarcarse de "listo" — quien se marco por error ya no queda atascado
+// esperando a que el creador inicie.
+export const setPlayerUnready = (gameId, user) => updatePlayerReady(gameId, user, false);
 
 export const startGame = async (gameId, user) => {
   const result = await Either.pipe(

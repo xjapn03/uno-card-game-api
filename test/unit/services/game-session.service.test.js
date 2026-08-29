@@ -12,6 +12,7 @@ jest.unstable_mockModule("../../../src/repositories/game-player.repository.js", 
   findParticipation: jest.fn(),
   findPlayersByGame: jest.fn(),
   markPlayerReady: jest.fn(),
+  unmarkPlayerReady: jest.fn(),
   areAllPlayersReady: jest.fn(),
   countPlayersInGame: jest.fn(),
 }));
@@ -52,6 +53,7 @@ const {
   findParticipation,
   findPlayersByGame,
   markPlayerReady,
+  unmarkPlayerReady,
   areAllPlayersReady,
   countPlayersInGame,
 } = await import("../../../src/repositories/game-player.repository.js");
@@ -67,6 +69,7 @@ const {
   createGameForUser,
   joinGame,
   setPlayerReady,
+  setPlayerUnready,
   startGame,
   leaveGame,
   endGame,
@@ -318,6 +321,50 @@ describe("game-session.service", () => {
       expect(result.success).toBe(false);
       expect(result.statusCode).toBe(404);
       expect(markPlayerReady).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("setPlayerUnready (H35)", () => {
+    test("quita el listo cuando el jugador esta en el juego", async () => {
+      // Arrange
+      findGameById.mockResolvedValue({ id: 1, status: "waiting" });
+      findParticipation.mockResolvedValue({ id: 5, gameId: 1, userId: 2 });
+      unmarkPlayerReady.mockResolvedValue(true);
+
+      // Act
+      const result = await setPlayerUnready(1, otherUser);
+
+      // Assert
+      expect(unmarkPlayerReady).toHaveBeenCalledWith(1, 2);
+      expect(markPlayerReady).not.toHaveBeenCalled();
+      expect(result).toEqual({ success: true, data: { message: "Player not ready" } });
+    });
+
+    test("retorna 404 cuando el juego no existe", async () => {
+      // Arrange
+      findGameById.mockResolvedValue(null);
+
+      // Act
+      const result = await setPlayerUnready(99, otherUser);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(404);
+      expect(unmarkPlayerReady).not.toHaveBeenCalled();
+    });
+
+    test("retorna 404 cuando el usuario no esta en el juego", async () => {
+      // Arrange
+      findGameById.mockResolvedValue({ id: 1, status: "waiting" });
+      findParticipation.mockResolvedValue(null);
+
+      // Act
+      const result = await setPlayerUnready(1, otherUser);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(404);
+      expect(unmarkPlayerReady).not.toHaveBeenCalled();
     });
   });
 
