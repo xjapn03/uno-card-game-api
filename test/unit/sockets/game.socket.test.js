@@ -44,13 +44,21 @@ const { findParticipation } = await import("../../../src/repositories/game-playe
 const { registerGameSocketHandlers } = await import("../../../src/sockets/game.socket.js");
 
 // Crea un io falso: captura el handler de "connection" y simula las salas
-// devolviendo todos los clientes conectados (fetchSockets).
+// (game:X publicas y user:X privadas, H10) con entrega real por membresia.
 const buildHarness = () => {
   const clients = new Map();
+  const rooms = new Map(); // room -> Set<socket>
   const io = {
     on: jest.fn(),
     in: jest.fn((room) => ({ fetchSockets: async () => [...clients.values()] })),
-    fetchSockets: async () => [...clients.values()],
+    fetchSockets: jest.fn(async () => [...clients.values()]),
+    // H10: emitir a una sala entrega SOLO a los sockets que se unieron a ella.
+    to: jest.fn((room) => ({
+      emit: jest.fn((event, payload) => {
+        for (const member of rooms.get(room) ?? []) member.emit(event, payload);
+        return io;
+      }),
+    })),
   };
   let connectionHandler;
   io.on.mockImplementation((event, fn) => {
@@ -61,7 +69,10 @@ const buildHarness = () => {
     const socket = {
       id,
       data: { user },
-      join: jest.fn(),
+      join: jest.fn((room) => {
+        if (!rooms.has(room)) rooms.set(room, new Set());
+        rooms.get(room).add(socket);
+      }),
       emit: jest.fn(),
       on: jest.fn(),
       handlers: {},
@@ -123,8 +134,9 @@ describe("game.socket (Req. 12 - eventos y broadcast)", () => {
     // Act
     await mallory.handlers.join(2);
 
-    // Assert: no se une a la sala y recibe un error 403.
-    expect(mallory.join).not.toHaveBeenCalled();
+    // Assert: no se une a la sala del JUEGO y recibe un error 403.
+    // (El join de la sala privada user:99 ocurre en la conexion, H10.)
+    expect(mallory.join).not.toHaveBeenCalledWith("game:2");
     expect(mallory.emit).toHaveBeenCalledWith("error", {
       statusCode: 403,
       errors: ["No participas en esta partida."],
@@ -141,8 +153,8 @@ describe("game.socket (Req. 12 - eventos y broadcast)", () => {
     // Act
     await alice.handlers.join(99);
 
-    // Assert
-    expect(alice.join).not.toHaveBeenCalled();
+    // Assert: no se une a la sala del juego (el join de user:1 es de H10).
+    expect(alice.join).not.toHaveBeenCalledWith("game:99");
     expect(alice.emit).toHaveBeenCalledWith("error", {
       statusCode: 404,
       errors: ["Juego no encontrado."],
@@ -463,6 +475,48 @@ describe("game.socket (Req. 12 - eventos y broadcast)", () => {
 
     // bob NO recibe hand-updated (canal privado).
     expect(bob.emit.mock.calls.some(([event]) => event === "hand-updated")).toBe(false);
+  });
+
+  test("connection: cada socket se une a su sala privada user:<id> (H10)", async () => {
+    // Arrange
+    const { connectionHandler, makeSocket } = buildHarness();
+    const alice = makeSocket("s1", { userId: 1, username: "alice" });
+    const bob = makeSocket("s2", { userId: 2, username: "bob" });
+
+    // Act
+    connectionHandler(alice);
+    connectionHandler(bob);
+
+    // Assert: la sala privada permite entregar datos privados (manos) sin
+    // recorrer todos los sockets del servidor.
+    expect(alice.join).toHaveBeenCalledWith("user:1");
+    expect(bob.join).toHaveBeenCalledWith("user:2");
+  });
+
+  test("hand-updated (H10): se emite SOLO a la sala privada del usuario, sin fetchSockets", async () => {
+    // Arrange
+    const { connectionHandler, makeSocket, io } = buildHarness();
+    const alice = makeSocket("s1", { userId: 1, username: "alice" });
+    const bob = makeSocket("s2", { userId: 2, username: "bob" });
+    connectionHandler(alice);
+    connectionHandler(bob);
+    drawCard.mockResolvedValue({
+      success: true,
+      data: { message: "Card drawn successfully", card: { color: "green", value: "5" } },
+    });
+    setupEnrichedState({ aliceCards: 3 });
+
+    // Act
+    await alice.handlers["draw-card"](2);
+
+    // Assert: la mano privada viaja por io.to("user:1") — alice la recibe,
+    // bob no; y NUNCA se recorren todos los sockets del servidor.
+    expect(io.to).toHaveBeenCalledWith("user:1");
+    const handPayload = alice.emit.mock.calls.find(([event]) => event === "hand-updated")?.[1];
+    expect(handPayload).toMatchObject({ game_id: 2 });
+    expect(handPayload.hand).toHaveLength(3);
+    expect(bob.emit.mock.calls.some(([event]) => event === "hand-updated")).toBe(false);
+    expect(io.fetchSockets).not.toHaveBeenCalled();
   });
 
   test("draw-card / say-uno / challenge-uno: delegan en los services con el userId del token", async () => {

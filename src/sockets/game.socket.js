@@ -59,11 +59,14 @@ const notifyRoom = async (io, gameId, event, payload) => {
 /**
  * Emite un evento PRIVADO a todos los sockets de un usuario (p. ej. su mano
  * actualizada tras una penalidad). Los datos privados NO van al broadcast.
+ *
+ * H10: cada socket se une a una sala privada `user:${userId}` al conectar;
+ * emitir a esa sala es O(1) para Socket.IO (no recorre todos los sockets del
+ * servidor, antes era io.fetchSockets() + filtro por usuario). Socket.IO
+ * limpia la sala automaticamente cuando el socket se desconecta.
  */
-const notifyUser = async (io, userId, event, payload) => {
-  const sockets = await io.fetchSockets();
-  const targets = sockets.filter((s) => s.data.user?.userId === userId);
-  await Promise.allSettled(targets.map((s) => s.emit(event, payload)));
+const notifyUser = (io, userId, event, payload) => {
+  io.to(`user:${userId}`).emit(event, payload);
 };
 
 // Emite el evento de exito a la sala, o 'error' solo al socket emisor.
@@ -134,6 +137,11 @@ export const registerGameSocketHandlers = (io) => {
   io.on("connection", (socket) => {
     const { userId, username } = socket.data.user;
 
+    // H10: sala privada por usuario. Los datos privados (manos) se emiten
+    // directo a user:${userId} sin recorrer todos los sockets del servidor;
+    // socket.io limpia la sala automaticamente al desconectar.
+    socket.join(`user:${userId}`);
+
     // H15: el usuario reconecto (socket NUEVO + handshake) -> se cancelan los
     // abandonos pendientes programados por su desconexion anterior.
     const pending = pendingLeaves.get(userId);
@@ -190,7 +198,7 @@ export const registerGameSocketHandlers = (io) => {
           const penaltyUser = result.data.penalty.user_id;
           payload.penalty = { user_id: penaltyUser, card_count: result.data.penalty.card_count };
           const state = getState(gameId);
-          await notifyUser(io, penaltyUser, "hand-updated", {
+          notifyUser(io, penaltyUser, "hand-updated", {
             game_id: gameId,
             hand: state?.hands[penaltyUser] ?? [],
           });
@@ -216,7 +224,7 @@ export const registerGameSocketHandlers = (io) => {
         await notifyRoom(io, gameId, "card-drawn", publicPayload);
 
         const state = getState(gameId);
-        await notifyUser(io, userId, "hand-updated", {
+        notifyUser(io, userId, "hand-updated", {
           game_id: gameId,
           hand: state?.hands[userId] ?? [],
         });
@@ -247,7 +255,7 @@ export const registerGameSocketHandlers = (io) => {
         });
         // Las cartas de penalidad del desafiado se entregan en privado.
         const state = getState(gameId);
-        await notifyUser(io, challengedUserId, "hand-updated", {
+        notifyUser(io, challengedUserId, "hand-updated", {
           game_id: gameId,
           hand: state?.hands[challengedUserId] ?? [],
         });
