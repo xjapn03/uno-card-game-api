@@ -93,14 +93,14 @@ describe("player.service", () => {
   });
 
   describe("registerPlayer", () => {
-    test("retorna success con el jugador creado cuando los datos son validos", async () => {
+    test("retorna success con el jugador creado cuando los datos son validos y es su perfil", async () => {
       // Arrange
-      const playerData = { name: "Alice", age: 28, email: "alice@example.com" };
+      const playerData = { name: "Alice", age: 28, email: "alice@example.com", userId: 7 };
       const created = { id: 1, ...playerData };
       createPlayer.mockResolvedValue(created);
 
       // Act
-      const result = await registerPlayer(playerData);
+      const result = await registerPlayer(playerData, 7);
 
       // Assert
       expect(createPlayer).toHaveBeenCalledWith(playerData);
@@ -112,12 +112,38 @@ describe("player.service", () => {
       const playerData = { name: "", email: "" };
 
       // Act
-      const result = await registerPlayer(playerData);
+      const result = await registerPlayer(playerData, 7);
 
       // Assert
       expect(createPlayer).not.toHaveBeenCalled();
       expect(result.success).toBe(false);
       expect(result.errors.length).toBeGreaterThan(0);
+    });
+
+    test("retorna 403 cuando intenta crear el perfil de otro usuario", async () => {
+      // Arrange: el usuario 7 intenta crear un perfil con userId 8.
+      const playerData = { name: "Bob", email: "bob@example.com", userId: 8 };
+
+      // Act
+      const result = await registerPlayer(playerData, 7);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(403);
+      expect(result.errors).toContain("No puedes crear un perfil de jugador para otro usuario.");
+      expect(createPlayer).not.toHaveBeenCalled();
+    });
+
+    test("retorna 403 cuando el body no incluye userId", async () => {
+      // Arrange
+      const playerData = { name: "Alice", email: "alice@example.com" };
+
+      // Act
+      const result = await registerPlayer(playerData, 7);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(403);
     });
   });
 
@@ -164,14 +190,15 @@ describe("player.service", () => {
   });
 
   describe("editPlayer", () => {
-    test("retorna success con el jugador actualizado", async () => {
+    test("retorna success con el jugador actualizado cuando es dueno", async () => {
       // Arrange
       const playerData = { name: "Alice", age: 29, email: "alice@example.com" };
       const updated = { id: 1, ...playerData };
+      findPlayerById.mockResolvedValue({ id: 1, name: "Alice", userId: 7 });
       updatePlayerById.mockResolvedValue(updated);
 
       // Act
-      const result = await editPlayer(1, playerData);
+      const result = await editPlayer(1, playerData, 7);
 
       // Assert
       expect(updatePlayerById).toHaveBeenCalledWith(1, playerData);
@@ -183,7 +210,7 @@ describe("player.service", () => {
       const playerData = { name: "", email: "" };
 
       // Act
-      const result = await editPlayer(1, playerData);
+      const result = await editPlayer(1, playerData, 7);
 
       // Assert
       expect(updatePlayerById).not.toHaveBeenCalled();
@@ -193,24 +220,39 @@ describe("player.service", () => {
 
     test("retorna error cuando el jugador a actualizar no existe", async () => {
       // Arrange
-      updatePlayerById.mockResolvedValue(null);
+      findPlayerById.mockResolvedValue(null);
 
       // Act
-      const result = await editPlayer(99, { name: "Alice", email: "a@a.com" });
+      const result = await editPlayer(99, { name: "Alice", email: "a@a.com" }, 7);
 
       // Assert
       expect(result.success).toBe(false);
       expect(result.errors).toContain("Jugador no encontrado.");
     });
+
+    test("retorna 403 cuando el jugador pertenece a otro usuario", async () => {
+      // Arrange: el perfil 1 pertenece al usuario 7; el usuario 8 intenta editarlo.
+      findPlayerById.mockResolvedValue({ id: 1, name: "Alice", userId: 7 });
+
+      // Act
+      const result = await editPlayer(1, { name: "Mallory", email: "m@m.com" }, 8);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(403);
+      expect(result.errors).toContain("No puedes modificar un jugador ajeno.");
+      expect(updatePlayerById).not.toHaveBeenCalled();
+    });
   });
 
   describe("removePlayer", () => {
-    test("retorna success cuando el jugador fue eliminado", async () => {
+    test("retorna success cuando es dueno y el jugador fue eliminado", async () => {
       // Arrange
+      findPlayerById.mockResolvedValue({ id: 1, name: "Alice", userId: 7 });
       deletePlayerById.mockResolvedValue(true);
 
       // Act
-      const result = await removePlayer(1);
+      const result = await removePlayer(1, 7);
 
       // Assert
       expect(deletePlayerById).toHaveBeenCalledWith(1);
@@ -219,14 +261,28 @@ describe("player.service", () => {
 
     test("retorna error cuando el jugador no existe", async () => {
       // Arrange
-      deletePlayerById.mockResolvedValue(false);
+      findPlayerById.mockResolvedValue(null);
 
       // Act
-      const result = await removePlayer(99);
+      const result = await removePlayer(99, 7);
 
       // Assert
       expect(result.success).toBe(false);
       expect(result.errors).toContain("Jugador no encontrado.");
+    });
+
+    test("retorna 403 cuando el jugador pertenece a otro usuario", async () => {
+      // Arrange
+      findPlayerById.mockResolvedValue({ id: 1, name: "Alice", userId: 7 });
+
+      // Act
+      const result = await removePlayer(1, 8);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(403);
+      expect(result.errors).toContain("No puedes eliminar un jugador ajeno.");
+      expect(deletePlayerById).not.toHaveBeenCalled();
     });
   });
 });
