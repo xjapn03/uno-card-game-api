@@ -11,14 +11,14 @@
 # ============================================================================
 
 # ---------- Etapa build: instala dependencias de produccion ----------
-FROM node:20-alpine AS build
+FROM node:20.20.2-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 # --omit=dev: no instala devDependencies (jest, supertest, nodemon, ...).
 RUN npm ci --omit=dev && npm cache clean --force
 
 # ---------- Etapa runtime: solo lo necesario para correr ----------
-FROM node:20-alpine
+FROM node:20.20.2-alpine
 
 # Default de produccion; docker-compose lo sobrescribe para desarrollo/seed.
 ENV NODE_ENV=production \

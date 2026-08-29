@@ -15,7 +15,8 @@
 
 services:
   db:
-    image: postgres:16-alpine
+    # H54: version menor fijada (PostgreSQL 16.15) — builds reproducibles.
+    image: postgres:16.15-alpine
     container_name: uno-postgres
     restart: unless-stopped
     environment:
@@ -137,6 +138,9 @@ services:
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: admin
+      # H56: admin/admin es SOLO para desarrollo local. NUNCA exponer este
+      # servicio a una red publica sin cambiar credenciales (o sin un proxy
+      # de autenticacion delante); en una demo se apaga con el profile.
       # Datasource y dashboards provisionados desde ./infra/grafana
       GF_PATHS_PROVISIONING: /etc/grafana/provisioning
     ports:
