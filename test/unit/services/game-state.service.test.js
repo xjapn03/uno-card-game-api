@@ -10,10 +10,12 @@ jest.unstable_mockModule("../../../src/repositories/game-player.repository.js", 
 
 jest.unstable_mockModule("../../../src/repositories/user.repository.js", () => ({
   findUserById: jest.fn(),
+  findUsersByIds: jest.fn(),
 }));
 
 jest.unstable_mockModule("../../../src/repositories/player.repository.js", () => ({
   findPlayerById: jest.fn(),
+  findPlayersByIds: jest.fn(),
 }));
 
 jest.unstable_mockModule("../../../src/repositories/card.repository.js", () => ({
@@ -30,8 +32,8 @@ jest.unstable_mockModule("../../../src/repositories/game-state.repository.js", (
 
 const { findGameById } = await import("../../../src/repositories/game.repository.js");
 const { findPlayersByGame } = await import("../../../src/repositories/game-player.repository.js");
-const { findUserById } = await import("../../../src/repositories/user.repository.js");
-const { findPlayerById } = await import("../../../src/repositories/player.repository.js");
+const { findUserById, findUsersByIds } = await import("../../../src/repositories/user.repository.js");
+const { findPlayerById, findPlayersByIds } = await import("../../../src/repositories/player.repository.js");
 const { findLatestCardByGame } = await import("../../../src/repositories/card.repository.js");
 const { findScoresByGame } = await import("../../../src/repositories/score.repository.js");
 const { getState } = await import("../../../src/repositories/game-state.repository.js");
@@ -97,9 +99,13 @@ describe("game-state.service", () => {
         currentIndex: 0,
         direction: 1,
       });
-      findUserById.mockImplementation(async (id) =>
-        ({ 1: { username: "alice" }, 2: { username: "bob" }, 3: { username: "carlos" } })[id]
-      );
+      // H9: el current player se resuelve individual; el roster con UNA query batch.
+      findUserById.mockResolvedValue({ id: 1, username: "alice" });
+      findUsersByIds.mockResolvedValue([
+        { id: 1, username: "alice" },
+        { id: 2, username: "bob" },
+        { id: 3, username: "carlos" },
+      ]);
 
       // Act
       const result = await getGameStatus(2);
@@ -107,6 +113,8 @@ describe("game-state.service", () => {
       // Assert: expone conteos de manos (no las cartas ajenas), top card,
       // turno actual, direccion, mazo restante e historial.
       expect(result.success).toBe(true);
+      // H9: los usernames del roster se resuelven con UNA query batch.
+      expect(findUsersByIds).toHaveBeenCalledWith([1, 2, 3]);
       expect(result.data).toEqual({
         game_id: 2,
         state: "active",
@@ -140,9 +148,11 @@ describe("game-state.service", () => {
         direction: 1,
         activeColor: "red",
       });
-      findUserById.mockImplementation(async (id) =>
-        ({ 1: { username: "alice" }, 2: { username: "bob" } })[id]
-      );
+      findUserById.mockResolvedValue({ id: 2, username: "bob" });
+      findUsersByIds.mockResolvedValue([
+        { id: 1, username: "alice" },
+        { id: 2, username: "bob" },
+      ]);
 
       // Act
       const result = await getGameStatus(2);
@@ -168,9 +178,12 @@ describe("game-state.service", () => {
         winnerId: 1,
         scores: 57,
       });
-      findUserById.mockImplementation(async (id) =>
-        ({ 1: { username: "alice" }, 2: { username: "bob" }, 3: { username: "carlos" } })[id]
-      );
+      findUserById.mockResolvedValue({ id: 2, username: "bob" });
+      findUsersByIds.mockResolvedValue([
+        { id: 1, username: "alice" },
+        { id: 2, username: "bob" },
+        { id: 3, username: "carlos" },
+      ]);
 
       // Act
       const result = await getGameStatus(2);
@@ -196,9 +209,8 @@ describe("game-state.service", () => {
         winnerId: 2,
         scores: 0,
       });
-      findUserById.mockImplementation(async (id) =>
-        ({ 2: { username: "bob" } })[id]
-      );
+      findUserById.mockResolvedValue({ id: 2, username: "bob" });
+      findUsersByIds.mockResolvedValue([{ id: 2, username: "bob" }]);
 
       // Act
       const result = await getGameStatus(2);
@@ -206,6 +218,41 @@ describe("game-state.service", () => {
       // Assert
       expect(result.data.winner).toBe("bob");
       expect(result.data.scores).toEqual({ bob: 0 });
+    });
+
+    test("resuelve el ganador aunque ya no este en playersOrder (H9: abandono)", async () => {
+      // Arrange: alice gano pero ya no esta en el roster (abandono posterior)
+      findGameById.mockResolvedValue({ id: 2, status: "finished" });
+      getState.mockReturnValue({
+        deck: [],
+        hands: { 2: [{ color: "red", value: "5" }], 3: [{ color: "blue", value: "7" }] },
+        playersOrder: [2, 3],
+        discardPile: [{ color: "wild", value: "wild" }],
+        turnHistory: [],
+        unoCalled: {},
+        currentIndex: 0,
+        direction: 1,
+        winnerId: 1,
+        scores: 57,
+      });
+      findUserById.mockResolvedValue({ id: 2, username: "bob" });
+      findUsersByIds.mockResolvedValue([
+        { id: 1, username: "alice" },
+        { id: 2, username: "bob" },
+        { id: 3, username: "carlos" },
+      ]);
+
+      // Act
+      const result = await getGameStatus(2);
+
+      // Assert: la query batch incluye winnerId aunque no este en playersOrder
+      expect(findUsersByIds).toHaveBeenCalledWith([2, 3, 1]);
+      expect(result.data.winner).toBe("alice");
+      expect(result.data.scores).toEqual({ alice: 57 });
+      expect(result.data.players).toEqual({
+        bob: { cards: 1, uno_called: false },
+        carlos: { cards: 1, uno_called: false },
+      });
     });
   });
 
@@ -217,14 +264,18 @@ describe("game-state.service", () => {
         { gameId: 2, userId: 1, isReady: false, joinedAt: "2026-08-05T22:10:00Z" },
         { gameId: 2, userId: 2, isReady: true, joinedAt: "2026-08-05T22:12:00Z" },
       ]);
-      findUserById.mockImplementation(async (id) =>
-        id === 1 ? { id: 1, username: "alice" } : { id: 2, username: "bob" }
-      );
+      // H9: el roster completo se resuelve con UNA query batch.
+      findUsersByIds.mockResolvedValue([
+        { id: 1, username: "alice" },
+        { id: 2, username: "bob" },
+      ]);
 
       // Act
       const result = await getPlayersInGame(2);
 
       // Assert
+      expect(findUsersByIds).toHaveBeenCalledWith([1, 2]);
+      expect(findUserById).not.toHaveBeenCalled();
       expect(result).toEqual({
         success: true,
         data: {
@@ -241,7 +292,8 @@ describe("game-state.service", () => {
       // Arrange
       findGameById.mockResolvedValue({ id: 2, status: "active" });
       findPlayersByGame.mockResolvedValue([{ gameId: 2, userId: 99, isReady: false }]);
-      findUserById.mockResolvedValue(null);
+      // H9: la query batch devuelve [] y la participacion se omite.
+      findUsersByIds.mockResolvedValue([]);
 
       // Act
       const result = await getPlayersInGame(2);
@@ -404,17 +456,22 @@ describe("game-state.service", () => {
         { id: 1, playerId: 1, gameId: 2, score: 120 },
         { id: 2, playerId: 2, gameId: 2, score: 80 },
       ]);
-      findPlayerById.mockImplementation(async (id) =>
-        id === 1 ? { id: 1, userId: 1 } : { id: 2, userId: 2 }
-      );
-      findUserById.mockImplementation(async (id) =>
-        id === 1 ? { id: 1, username: "alice" } : { id: 2, username: "bob" }
-      );
+      // H9: players y usernames con UNA query batch cada uno.
+      findPlayersByIds.mockResolvedValue([
+        { id: 1, userId: 1 },
+        { id: 2, userId: 2 },
+      ]);
+      findUsersByIds.mockResolvedValue([
+        { id: 1, username: "alice" },
+        { id: 2, username: "bob" },
+      ]);
 
       // Act
       const result = await getGameScores(2);
 
       // Assert
+      expect(findPlayersByIds).toHaveBeenCalledWith([1, 2]);
+      expect(findUsersByIds).toHaveBeenCalledWith([1, 2]);
       expect(result).toEqual({
         success: true,
         data: { game_id: 2, scores: { alice: 120, bob: 80 } },
@@ -428,8 +485,8 @@ describe("game-state.service", () => {
         { id: 1, playerId: 1, gameId: 2, score: 100 },
         { id: 2, playerId: 1, gameId: 2, score: 50 },
       ]);
-      findPlayerById.mockResolvedValue({ id: 1, userId: 1 });
-      findUserById.mockResolvedValue({ id: 1, username: "alice" });
+      findPlayersByIds.mockResolvedValue([{ id: 1, userId: 1 }]);
+      findUsersByIds.mockResolvedValue([{ id: 1, username: "alice" }]);
 
       // Act
       const result = await getGameScores(2);
@@ -445,6 +502,9 @@ describe("game-state.service", () => {
       // Arrange
       findGameById.mockResolvedValue({ id: 2, status: "active" });
       findScoresByGame.mockResolvedValue([]);
+      // H9: las queries batch se llaman con [] y devuelven [].
+      findPlayersByIds.mockResolvedValue([]);
+      findUsersByIds.mockResolvedValue([]);
 
       // Act
       const result = await getGameScores(2);
@@ -478,8 +538,8 @@ describe("game-state.service", () => {
       findGameById.mockResolvedValue({ id: 2, status: "active" });
       getState.mockReturnValue({ playersOrder: [1, 2], currentIndex: 0, direction: 1, discardPile: [] });
       findScoresByGame.mockResolvedValue([{ id: 1, playerId: 1, gameId: 2, score: 120 }]);
-      findPlayerById.mockResolvedValue({ id: 1, userId: 1 });
-      findUserById.mockResolvedValue({ id: 1, username: "alice" });
+      findPlayersByIds.mockResolvedValue([{ id: 1, userId: 1 }]);
+      findUsersByIds.mockResolvedValue([{ id: 1, username: "alice" }]);
 
       // Act
       const result = await getGameScores(2);

@@ -1,7 +1,7 @@
 import { findGameById } from "../repositories/game.repository.js";
 import { findPlayersByGame } from "../repositories/game-player.repository.js";
-import { findUserById } from "../repositories/user.repository.js";
-import { findPlayerById } from "../repositories/player.repository.js";
+import { findUserById, findUsersByIds } from "../repositories/user.repository.js";
+import { findPlayerById, findPlayersByIds } from "../repositories/player.repository.js";
 import { findLatestCardByGame } from "../repositories/card.repository.js";
 import { findScoresByGame } from "../repositories/score.repository.js";
 import { getState } from "../repositories/game-state.repository.js";
@@ -36,17 +36,24 @@ export const getGameStatus = async (gameId) => {
   const currentPlayerId = memory.playersOrder[memory.currentIndex];
   const currentUser = currentPlayerId ? await findUserById(currentPlayerId) : null;
 
+  // H9: UNA query para resolver todos los usernames (antes: findUserById por
+  // jugador en un for = N+1). Se incluye winnerId por si no esta en
+  // playersOrder (caso borde de abandono).
+  const userIds = [...new Set([...memory.playersOrder, memory.winnerId].filter(Boolean))];
+  const usersById = new Map(
+    (await findUsersByIds(userIds)).map((user) => [user.id, user])
+  );
+  const winnerUser = memory.winnerId ? usersById.get(memory.winnerId) : null;
+
   const players = {};
   for (const playerId of memory.playersOrder) {
-    const user = await findUserById(playerId);
+    const user = usersById.get(playerId);
     if (!user) continue;
     players[user.username] = {
       cards: (memory.hands[playerId] || []).length,
       uno_called: Boolean(memory.unoCalled[playerId]),
     };
   }
-
-  const winnerUser = memory.winnerId ? await findUserById(memory.winnerId) : null;
 
   // Req. 11: el score final se expone como { username: total } (mismo formato
   // que GET /scores). Se usa ?? (no ||) para que un score de 0 no se pierda.
@@ -80,10 +87,15 @@ export const getPlayersInGame = async (gameId) => {
   // Ajuste de integracion con el frontend: el roster incluye user_id e
   // is_ready (la sala de espera los necesita), ademas del username.
   const participations = await findPlayersByGame(gameId);
+  // H9: UNA query para todos los usernames del roster (antes: findUserById
+  // por participacion = N+1).
+  const usersById = new Map(
+    (await findUsersByIds(participations.map((p) => p.userId))).map((user) => [user.id, user])
+  );
   const players = [];
 
   for (const participation of participations) {
-    const user = await findUserById(participation.userId);
+    const user = usersById.get(participation.userId);
     if (user) {
       players.push({
         user_id: user.id,
@@ -169,11 +181,24 @@ export const getGameScores = async (gameId) => {
   const scores = await findScoresByGame(gameId);
   const scoresByPlayer = {};
 
+  // H9: UNA query para los players y UNA para sus usernames (antes:
+  // findPlayerById + findUserById por score = 2N+1 queries).
+  const playersById = new Map(
+    (await findPlayersByIds(scores.map((s) => s.playerId))).map((player) => [player.id, player])
+  );
+  const usersById = new Map(
+    (
+      await findUsersByIds(
+        [...playersById.values()].map((player) => player.userId)
+      )
+    ).map((user) => [user.id, user])
+  );
+
   for (const score of scores) {
-    const player = await findPlayerById(score.playerId);
+    const player = playersById.get(score.playerId);
     if (!player) continue;
 
-    const user = await findUserById(player.userId);
+    const user = usersById.get(player.userId);
     const key = user ? user.username : `player-${player.id}`;
     scoresByPlayer[key] = (scoresByPlayer[key] || 0) + score.score;
   }
