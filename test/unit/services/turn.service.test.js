@@ -8,6 +8,9 @@ import { jest } from "@jest/globals";
 jest.unstable_mockModule("../../../src/repositories/game-state.repository.js", () => ({
   getState: jest.fn(),
   saveState: jest.fn(),
+  // withGameLock se mockea como passthrough (la serializacion se prueba en
+  // game-state.repository.test.js).
+  withGameLock: async (gameId, fn) => fn(),
   // appendToHistory se mockea con su implementacion real (push inmutable)
   // para que los services que la usan sigan componiendo el historial.
   appendToHistory: (history, entry) => [...history, entry],
@@ -111,6 +114,20 @@ describe("turn.service", () => {
       expect(saved.discardPile.at(-1)).toEqual({ color: "red", value: "5" }); // nueva carta superior
       expect(saved.currentIndex).toBe(1); // el turno pasa al jugador 2
       expect(saved.activeColor).toBe("red"); // una carta normal fija el color activo
+    });
+
+    test("rechaza jugar sobre una partida ya terminada (H30: sin doble score)", async () => {
+      // Arrange: el estado quedo marcado como finished (fin de partida previo).
+      getState.mockReturnValue(buildState({ status: "finished" }));
+
+      // Act
+      const result = await playCard(1, 1, { color: "red", value: "5" });
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(409);
+      expect(result.errors).toContain("La partida ya termino.");
+      expect(saveState).not.toHaveBeenCalled();
     });
 
     test("un comodin guarda el color activo elegido (chosenColor)", async () => {

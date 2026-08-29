@@ -22,6 +22,42 @@ const states = new Map();
 // memoria junto al estado: no son datos historicos que deban persistirse.
 const leavers = new Map();
 
+// ============================================================================
+// Mutex por partida (H30)
+// ----------------------------------------------------------------------------
+// Serializa las operaciones que mutan el estado en memoria de UNA misma
+// partida (playCard, drawCard, sayUno, challengeUno, leave, deal). Node es de
+// un solo hilo, pero las operaciones son async (round-trips a la BD en el fin
+// de partida): sin serializacion, dos eventos concurrentes podrian validar
+// contra el MISMO estado viejo y finalizar la partida DOS veces (doble score
+// en el leaderboard). La cola garantiza que cada operacion vea el estado ya
+// persistido por la anterior.
+// ============================================================================
+const operationLocks = new Map();
+
+/**
+ * Ejecuta `operation` en exclusividad para un gameId: las operaciones
+ * encoladas se ejecutan en orden FIFO. Devuelve el resultado real de la
+ * operacion (rechaza si la operacion rechaza); la cola nunca se rompe.
+ * @param {number|string} gameId
+ * @param {() => Promise<*>} operation
+ * @returns {Promise<*>}
+ */
+export const withGameLock = async (gameId, operation) => {
+  const key = String(gameId);
+  const previous = operationLocks.get(key) ?? Promise.resolve();
+  // Se encadena a la operacion anterior (aunque esta haya fallado).
+  const current = previous.then(operation, operation);
+  // La cola guarda una promesa que NUNCA rechaza (no rompe la cadena).
+  const tail = current.catch(() => {});
+  operationLocks.set(key, tail);
+  tail.finally(() => {
+    // Solo se libera si no llego una operacion mas nueva mientras tanto.
+    if (operationLocks.get(key) === tail) operationLocks.delete(key);
+  });
+  return current;
+};
+
 /** Guarda (o sobrescribe) el estado de un juego. */
 export const saveState = (gameId, state) => {
   // Normaliza la clave a string: HTTP pasa "2" y socket.io puede pasar el
@@ -89,4 +125,5 @@ export const appendToHistory = (history, entry) => [...history, entry];
 export const resetState = () => {
   states.clear();
   leavers.clear();
+  operationLocks.clear();
 };

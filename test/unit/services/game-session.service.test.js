@@ -28,6 +28,8 @@ jest.unstable_mockModule("../../../src/repositories/game-state.repository.js", (
   saveState: jest.fn(),
   recordLeaver: jest.fn(),
   hasLeft: jest.fn(() => false),
+  // withGameLock: passthrough (la serializacion se prueba aparte).
+  withGameLock: async (gameId, fn) => fn(),
   removePlayerFromState: (state, userId) => ({
     ...state,
     playersOrder: state.playersOrder.filter((id) => id !== userId),

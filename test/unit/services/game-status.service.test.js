@@ -156,6 +156,24 @@ describe("game-status.service", () => {
       expect(saved.status).toBe("finished");
       expect(saved.winnerId).toBe(1);
     });
+
+    test("no vuelve a finalizar una partida ya terminada (H30: idempotente)", async () => {
+      // Arrange: el estado ya quedo marcado como finished por un evento previo
+      // (p. ej. dos play-card concurrentes serializados por el mutex).
+      const state = buildState({
+        hands: { 1: [], 2: [{ color: "green", value: "3" }] },
+        status: "finished",
+      });
+
+      // Act
+      const result = await checkAndFinishGame(1, state);
+
+      // Assert: no persiste NADA (no hay doble score).
+      expect(result).toEqual({ gameOver: false });
+      expect(updateGameById).not.toHaveBeenCalled();
+      expect(createScore).not.toHaveBeenCalled();
+      expect(saveState).not.toHaveBeenCalled();
+    });
   });
 
   describe("finishGameWithWinner (reuso: abandono con <2 jugadores)", () => {
@@ -180,6 +198,35 @@ describe("game-status.service", () => {
       expect(saved.status).toBe("finished");
       expect(saved.winnerId).toBe(1);
       expect(saved.scores).toBe(0);
+    });
+
+    test("un score duplicado por la constraint unica no rompe la finalizacion (H30)", async () => {
+      // Arrange: el score ya existia (p. ej. evento concurrente previo).
+      const state = buildState({ playersOrder: [1], hands: { 1: [] } });
+      updateGameById.mockResolvedValue({ id: 1, status: "finished" });
+      findPlayerByUserId.mockResolvedValue({ id: 10, userId: 1 });
+      const uniqueError = new Error("duplicate key value violates unique constraint");
+      uniqueError.name = "SequelizeUniqueConstraintError";
+      createScore.mockRejectedValue(uniqueError);
+
+      // Act: no debe lanzar (idempotente).
+      const result = await finishGameWithWinner(1, state, 1);
+
+      // Assert
+      expect(result).toEqual({ gameOver: true, winnerId: 1, total: 0 });
+      const saved = saveState.mock.calls[0][1];
+      expect(saved.status).toBe("finished");
+    });
+
+    test("re-lanza errores que NO son de constraint unica", async () => {
+      // Arrange
+      const state = buildState({ playersOrder: [1], hands: { 1: [] } });
+      updateGameById.mockResolvedValue({ id: 1, status: "finished" });
+      findPlayerByUserId.mockResolvedValue({ id: 10, userId: 1 });
+      createScore.mockRejectedValue(new Error("db connection refused"));
+
+      // Act / Assert
+      await expect(finishGameWithWinner(1, state, 1)).rejects.toThrow("db connection refused");
     });
   });
 

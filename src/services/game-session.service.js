@@ -17,6 +17,7 @@ import {
   removePlayerFromState,
   recordLeaver,
   hasLeft,
+  withGameLock,
 } from "../repositories/game-state.repository.js";
 import {
   createPlayer,
@@ -164,62 +165,66 @@ export const startGame = async (gameId, user) => {
 };
 
 export const leaveGame = async (gameId, user) => {
-  const result = await Either.pipe(
-    ok(gameId),
-    findGameOrFail,
-    async (game) =>
-      game.status === "finished"
-        ? fail(409, ["No se puede abandonar un juego finalizado."])
-        : ok(game),
-    async () => {
-      const participation = await findParticipation(user.userId, gameId);
-      return participation
-        ? ok(participation)
-        : fail(404, ["El usuario no esta en el juego."]);
-    },
-    async () => {
-      await removePlayerFromGame(gameId, user.userId);
-      recordLeaver(gameId, user.userId);
+  // H30: mutex por partida — evita que un leave concurrente con el ultimo
+  // play-card finalice/duplique la partida.
+  const result = await withGameLock(gameId, () =>
+    Either.pipe(
+      ok(gameId),
+      findGameOrFail,
+      async (game) =>
+        game.status === "finished"
+          ? fail(409, ["No se puede abandonar un juego finalizado."])
+          : ok(game),
+      async () => {
+        const participation = await findParticipation(user.userId, gameId);
+        return participation
+          ? ok(participation)
+          : fail(404, ["El usuario no esta en el juego."]);
+      },
+      async () => {
+        await removePlayerFromGame(gameId, user.userId);
+        recordLeaver(gameId, user.userId);
 
-      // Partida ya repartida (estado en memoria): se quita al jugador del
-      // estado. Si quedan menos de 2, el ultimo que quedo GANA y la partida
-      // termina (o termina sin ganador si no quedo nadie).
-      const state = getState(gameId);
-      if (state) {
-        const nextState = removePlayerFromState(state, user.userId);
-        saveState(gameId, nextState);
+        // Partida ya repartida (estado en memoria): se quita al jugador del
+        // estado. Si quedan menos de 2, el ultimo que quedo GANA y la partida
+        // termina (o termina sin ganador si no quedo nadie).
+        const state = getState(gameId);
+        if (state) {
+          const nextState = removePlayerFromState(state, user.userId);
+          saveState(gameId, nextState);
 
-        if (nextState.playersOrder.length < 2) {
-          if (nextState.playersOrder.length === 1) {
-            const { winnerId, total } = await finishGameWithWinner(
-              gameId,
-              nextState,
-              nextState.playersOrder[0]
-            );
-            return ok({
-              message: "User left the game successfully",
-              game_over: true,
-              winner: winnerId,
-              score: total,
-            });
+          if (nextState.playersOrder.length < 2) {
+            if (nextState.playersOrder.length === 1) {
+              const { winnerId, total } = await finishGameWithWinner(
+                gameId,
+                nextState,
+                nextState.playersOrder[0]
+              );
+              return ok({
+                message: "User left the game successfully",
+                game_over: true,
+                winner: winnerId,
+                score: total,
+              });
+            }
+            await finishGameNoWinner(gameId, nextState);
+            return ok({ message: "User left the game successfully", game_over: true });
           }
-          await finishGameNoWinner(gameId, nextState);
+
+          return ok({ message: "User left the game successfully" });
+        }
+
+        // Sin partida repartida (sala waiting): si quedan menos de 2 jugadores
+        // la partida no puede arrancar -> se finaliza para que no quede colgada.
+        const remaining = await countPlayersInGame(gameId);
+        if (remaining < 2) {
+          await updateGameById(gameId, { status: "finished" });
           return ok({ message: "User left the game successfully", game_over: true });
         }
 
         return ok({ message: "User left the game successfully" });
       }
-
-      // Sin partida repartida (sala waiting): si quedan menos de 2 jugadores
-      // la partida no puede arrancar -> se finaliza para que no quede colgada.
-      const remaining = await countPlayersInGame(gameId);
-      if (remaining < 2) {
-        await updateGameById(gameId, { status: "finished" });
-        return ok({ message: "User left the game successfully", game_over: true });
-      }
-
-      return ok({ message: "User left the game successfully" });
-    }
+    )
   );
 
   return toContract(result);

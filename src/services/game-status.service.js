@@ -80,7 +80,13 @@ export const finishGameWithWinner = async (gameId, state, winnerId) => {
   await updateGameById(gameId, { status: "finished" });
   const player = await findPlayerByUserId(winnerId);
   if (player) {
-    await createScore({ playerId: player.id, gameId: Number(gameId), score: total });
+    try {
+      await createScore({ playerId: player.id, gameId: Number(gameId), score: total });
+    } catch (error) {
+      // H30: la constraint unica (gameId, playerId) garantiza UNA victoria por
+      // partida; un duplicado indica que el score ya se persistio (idempotente).
+      if (error?.name !== "SequelizeUniqueConstraintError") throw error;
+    }
   }
 
   saveState(gameId, { ...state, status: "finished", winnerId, scores: total });
@@ -109,6 +115,10 @@ export const finishGameNoWinner = async (gameId, state) => {
  * @returns {Promise<{gameOver: boolean, winnerId?: number, total?: number}>}
  */
 export const checkAndFinishGame = async (gameId, state) => {
+  // H30: si la partida ya termino (p. ej. un evento concurrente serializado
+  // por el mutex la finalizo antes), no se vuelve a persistir nada.
+  if (state.status === "finished") return { gameOver: false };
+
   const winnerId = findWinner(state).next().value;
   if (!winnerId) return { gameOver: false };
 

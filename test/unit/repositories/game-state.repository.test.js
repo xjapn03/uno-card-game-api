@@ -6,6 +6,7 @@ import {
   removePlayerFromState,
   recordLeaver,
   hasLeft,
+  withGameLock,
 } from "../../../src/repositories/game-state.repository.js";
 
 // Repositorio de estado mutable de la partida en curso.
@@ -217,6 +218,77 @@ describe("game-state.repository (estado en memoria)", () => {
 
       // Assert
       expect(hasLeft(1, 2)).toBe(false);
+    });
+  });
+
+  describe("withGameLock (H30: serializa operaciones por partida)", () => {
+    test("ejecuta operaciones concurrentes de la misma partida en orden FIFO", async () => {
+      // Arrange: la segunda operacion llega mientras la primera esta en vuelo.
+      const order = [];
+      const first = withGameLock(1, async () => {
+        order.push("a-start");
+        await new Promise((resolve) => setTimeout(resolve, 15));
+        order.push("a-end");
+      });
+      const second = withGameLock(1, async () => {
+        order.push("b");
+      });
+
+      // Act
+      await Promise.all([first, second]);
+
+      // Assert: la segunda espero a que la primera terminara.
+      expect(order).toEqual(["a-start", "a-end", "b"]);
+    });
+
+    test("una operacion que falla no rompe la cadena del lock", async () => {
+      // Arrange
+      const order = [];
+      const failing = withGameLock(1, async () => {
+        order.push("fail");
+        throw new Error("boom");
+      });
+      const after = withGameLock(1, async () => {
+        order.push("ok");
+      });
+
+      // Act / Assert: el error llega al llamador y la siguiente operacion corre.
+      await expect(failing).rejects.toThrow("boom");
+      await after;
+      expect(order).toEqual(["fail", "ok"]);
+    });
+
+    test("los locks son independientes entre partidas", async () => {
+      // Arrange: la partida 1 bloqueada no bloquea la 2.
+      const order = [];
+      const slow = withGameLock(1, async () => {
+        order.push("g1-start");
+        await new Promise((resolve) => setTimeout(resolve, 15));
+        order.push("g1-end");
+      });
+      const other = withGameLock(2, async () => {
+        order.push("g2");
+      });
+
+      // Act
+      await Promise.all([slow, other]);
+
+      // Assert: g2 corre sin esperar a g1.
+      expect(order).toEqual(["g1-start", "g2", "g1-end"]);
+    });
+
+    test("el lock se libera al terminar (operaciones posteriores corren directo)", async () => {
+      // Arrange
+      await withGameLock(1, async () => {});
+
+      // Act: sin operaciones pendientes, la siguiente no debe encolarse.
+      let ran = false;
+      await withGameLock(1, async () => {
+        ran = true;
+      });
+
+      // Assert
+      expect(ran).toBe(true);
     });
   });
 });

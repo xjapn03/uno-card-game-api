@@ -13,6 +13,8 @@ jest.unstable_mockModule("../../../src/repositories/game-player.repository.js", 
 
 jest.unstable_mockModule("../../../src/repositories/game-state.repository.js", () => ({
   saveState: jest.fn(),
+  // withGameLock: passthrough (la serializacion se prueba aparte).
+  withGameLock: async (gameId, fn) => fn(),
 }));
 
 const { findGameById } = await import("../../../src/repositories/game.repository.js");
