@@ -183,9 +183,12 @@ export const registerGameSocketHandlers = (io) => {
     });
 
     // Jugar una carta (Req. 2/6/7). `chosenColor` llega al jugar un comodin.
-    socket.on("play-card", async ({ gameId, card, chosenColor } = {}) => {
+    // H37: el cliente puede pasar un callback ACK (como en leave) para saber
+    // si la jugada fue ACEPTADA; con ACK el error NO se duplica por evento.
+    socket.on("play-card", async ({ gameId, card, chosenColor } = {}, ack) => {
       const result = await playCard(gameId, userId, card, chosenColor);
       if (result.success) {
+        if (typeof ack === "function") ack({ success: true });
         const payload = await withTurnInfo(gameId, userId, {
           user_id: userId,
           user: username,
@@ -205,13 +208,19 @@ export const registerGameSocketHandlers = (io) => {
         }
         return notifyRoom(io, gameId, "card-played", payload);
       }
+      // H37: con ACK el error viaja por el callback (evita doble notificacion);
+      // sin ACK (clientes viejos / tests) sigue el evento "error".
+      if (typeof ack === "function") {
+        return ack({ success: false, statusCode: result.statusCode, errors: result.errors });
+      }
       return socket.emit("error", { statusCode: result.statusCode, errors: result.errors });
     });
 
-    // Robar una carta (Req. 3).
-    socket.on("draw-card", async (gameId) => {
+    // Robar una carta (Req. 3). H37: soporta ACK opcional (mismo contrato).
+    socket.on("draw-card", async (gameId, ack) => {
       const result = await drawCard(gameId, userId);
       if (result.success) {
+        if (typeof ack === "function") ack({ success: true });
         // H25: la carta robada NO viaja en el broadcast de sala (un rival no
         // debe conocerla). La sala recibe solo informacion publica (turno,
         // mazo, conteo); el jugador recibe su mano completa en PRIVADO via
@@ -229,6 +238,9 @@ export const registerGameSocketHandlers = (io) => {
           hand: state?.hands[userId] ?? [],
         });
         return;
+      }
+      if (typeof ack === "function") {
+        return ack({ success: false, statusCode: result.statusCode, errors: result.errors });
       }
       return socket.emit("error", { statusCode: result.statusCode, errors: result.errors });
     });

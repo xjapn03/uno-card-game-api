@@ -266,6 +266,39 @@ describe("game.socket (Req. 12 - eventos y broadcast)", () => {
     expect(alice.emit).toHaveBeenCalledWith("error", { statusCode: 400, errors: ["No es tu turno."] });
   });
 
+  test("play-card con ACK: confirma el exito por callback (H37)", async () => {
+    // Arrange
+    const { connectionHandler, makeSocket } = buildHarness();
+    const alice = makeSocket("s1", { userId: 1, username: "alice" });
+    connectionHandler(alice);
+    playCard.mockResolvedValue({ success: true, data: { message: "Card played successfully" } });
+    setupEnrichedState();
+    const ack = jest.fn();
+
+    // Act
+    await alice.handlers["play-card"]({ gameId: 2, card: { color: "red", value: "5" } }, ack);
+
+    // Assert: el cliente sabe que la jugada fue aceptada (sin duplicar error).
+    expect(ack).toHaveBeenCalledWith({ success: true });
+    expect(alice.emit).not.toHaveBeenCalledWith("error", expect.anything());
+  });
+
+  test("play-card con ACK y fallo: el error viaja SOLO por el callback (H37)", async () => {
+    // Arrange
+    const { connectionHandler, makeSocket } = buildHarness();
+    const alice = makeSocket("s1", { userId: 1, username: "alice" });
+    connectionHandler(alice);
+    playCard.mockResolvedValue({ success: false, statusCode: 400, errors: ["No es tu turno."] });
+    const ack = jest.fn();
+
+    // Act
+    await alice.handlers["play-card"]({ gameId: 2, card: { color: "red", value: "5" } }, ack);
+
+    // Assert: sin doble entrega — el ACK trae el detalle, no hay evento error.
+    expect(ack).toHaveBeenCalledWith({ success: false, statusCode: 400, errors: ["No es tu turno."] });
+    expect(alice.emit).not.toHaveBeenCalledWith("error", expect.anything());
+  });
+
   test("draw-card: emite 'card-drawn' enriquecido a la sala", async () => {
     // Arrange
     const { connectionHandler, makeSocket } = buildHarness();
@@ -286,6 +319,22 @@ describe("game.socket (Req. 12 - eventos y broadcast)", () => {
       expect.objectContaining({ user_id: 1, user: "alice", current_player: "bob", direction: 1, deck_remaining: 3, cards: 2 })
     );
     expect(bob.emit).toHaveBeenCalledWith("card-drawn", expect.objectContaining({ current_player: "bob" }));
+  });
+
+  test("draw-card con ACK y fallo: el error viaja SOLO por el callback (H37)", async () => {
+    // Arrange
+    const { connectionHandler, makeSocket } = buildHarness();
+    const alice = makeSocket("s1", { userId: 1, username: "alice" });
+    connectionHandler(alice);
+    drawCard.mockResolvedValue({ success: false, statusCode: 409, errors: ["Debes jugar una carta."] });
+    const ack = jest.fn();
+
+    // Act
+    await alice.handlers["draw-card"](2, ack);
+
+    // Assert: sin doble entrega — el ACK trae el detalle, no hay evento error.
+    expect(ack).toHaveBeenCalledWith({ success: false, statusCode: 409, errors: ["Debes jugar una carta."] });
+    expect(alice.emit).not.toHaveBeenCalledWith("error", expect.anything());
   });
 
   test("uno-challenged: emite 'uno-challenged' enriquecido con el conteo del desafiado", async () => {
