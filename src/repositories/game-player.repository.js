@@ -39,6 +39,15 @@ export const markPlayerReady = async (gameId, userId) => {
   return updatedRows > 0;
 };
 
+// H35: quitar el "listo" (quien se marco por error puede desmarcarse).
+export const unmarkPlayerReady = async (gameId, userId) => {
+  const [updatedRows] = await GamePlayer.update(
+    { isReady: false },
+    { where: { gameId, userId } }
+  );
+  return updatedRows > 0;
+};
+
 export const areAllPlayersReady = async (gameId) => {
   const total = await GamePlayer.count({ where: { gameId } });
   const ready = await GamePlayer.count({ where: { gameId, isReady: true } });

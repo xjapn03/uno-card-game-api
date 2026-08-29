@@ -23,6 +23,7 @@ jest.unstable_mockModule("../../../src/services/game-session.service.js", () => 
   createGameForUser: jest.fn(),
   joinGame: jest.fn(),
   setPlayerReady: jest.fn(),
+  setPlayerUnready: jest.fn(),
   startGame: jest.fn(),
   leaveGame: jest.fn(),
   endGame: jest.fn(),
@@ -56,7 +57,7 @@ const { verify } = await import("jsonwebtoken");
 const { isTokenBlacklisted } = await import("../../../src/repositories/blacklisted-token.repository.js");
 const { registerGame, listGames, getGame, editGame, removeGame } =
   await import("../../../src/services/game.service.js");
-const { createGameForUser, joinGame, setPlayerReady, startGame, leaveGame, endGame } =
+const { createGameForUser, joinGame, setPlayerReady, setPlayerUnready, startGame, leaveGame, endGame } =
   await import("../../../src/services/game-session.service.js");
 const { getGameStatus, getPlayersInGame, getCurrentPlayer, getTopCard, getGameScores, getPlayerHand, getGameHistory } =
   await import("../../../src/services/game-state.service.js");
@@ -195,6 +196,39 @@ describe("games.controller (integracion)", () => {
       // Act
       const response = await request(app)
         .post("/api/games/1/ready")
+        .set("Authorization", validToken());
+
+      // Assert
+      expect(response.status).toBe(404);
+    });
+  });
+
+  describe("POST /api/games/:id/unready (H35)", () => {
+    test("retorna 200 cuando el jugador quita su listo", async () => {
+      // Arrange
+      setPlayerUnready.mockResolvedValue({ success: true, data: { message: "Player not ready" } });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/unready")
+        .set("Authorization", validToken());
+
+      // Assert
+      expect(setPlayerUnready).toHaveBeenCalledWith(
+        "1",
+        { userId: 1, username: "alice", email: "alice@example.com", jti: "jti-1", exp: 1800000000 }
+      );
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ message: "Player not ready" });
+    });
+
+    test("retorna 404 cuando el usuario no esta en el juego", async () => {
+      // Arrange
+      setPlayerUnready.mockResolvedValue({ success: false, statusCode: 404, errors: ["El usuario no esta en el juego."] });
+
+      // Act
+      const response = await request(app)
+        .post("/api/games/1/unready")
         .set("Authorization", validToken());
 
       // Assert

@@ -8,6 +8,10 @@
 // activo. Si no se eligio color (null), cualquier carta es jugable (backward
 // compat con el comportamiento original).
 
+// H28: unica fuente de verdad de los colores validos del mazo (los usa
+// turn.service para exigir chosenColor en los comodines).
+export const VALID_CARD_COLORS = ["red", "blue", "green", "yellow"];
+
 export const isCardPlayable = (card, topCard, activeColor) => {
   if (card.color === "wild") return true; // comodin: siempre jugable
   if (!topCard) return true; // primer turno: cualquier carta es valida

@@ -8,8 +8,8 @@
 // El avance de turno actual es secuencial simple ((index+1) % n). Req. 6
 // extiende este comportamiento con las cartas Skip/Reverse.
 
-import { getState, saveState, appendToHistory } from "../repositories/game-state.repository.js";
-import { isCardPlayable } from "../validators/card-play.validator.js";
+import { getState, saveState, appendToHistory, withGameLock } from "../repositories/game-state.repository.js";
+import { isCardPlayable, VALID_CARD_COLORS } from "../validators/card-play.validator.js";
 import { shuffleDeck } from "./deck.service.js";
 import { checkAndFinishGame } from "./game-status.service.js";
 import { Either } from "../monads/either.monad.js";
@@ -76,21 +76,24 @@ export const endTurn = (state, playedCard = null) => {
  * @param {{color,value}} cardPlayed - carta a jugar.
  */
 export const playCard = async (gameId, userId, cardPlayed, chosenColor) => {
-  const result = await Either.pipe(
-    ok(gameId),
-    // paso 0: la carta es obligatoria (evita crash con body/evento vacio).
-    // Devuelve ok(gameId) para no reemplazar el valor que fluye por la pipeline.
-    () =>
-      cardPlayed && cardPlayed.color && cardPlayed.value
-        ? ok(gameId)
-        : fail(400, ["La carta es obligatoria."]),
-    // paso 1: la partida debe tener estado repartido.
-    (id) => {
-      const state = getState(id);
-      return state
-        ? ok({ state, userId, cardPlayed })
-        : fail(409, ["Aun no se ha repartido el mazo de este juego."]);
-    },
+  // H30: mutex por partida — dos eventos concurrentes no pueden validar contra
+  // el mismo estado viejo (evita doble fin de partida / doble score).
+  const result = await withGameLock(gameId, () =>
+    Either.pipe(
+      ok(gameId),
+      // paso 0: la carta es obligatoria (evita crash con body/evento vacio).
+      // Devuelve ok(gameId) para no reemplazar el valor que fluye por la pipeline.
+      () =>
+        cardPlayed && cardPlayed.color && cardPlayed.value
+          ? ok(gameId)
+          : fail(400, ["La carta es obligatoria."]),
+      // paso 1: la partida debe tener estado repartido y no estar terminada.
+      (id) => {
+        const state = getState(id);
+        if (!state) return fail(409, ["Aun no se ha repartido el mazo de este juego."]);
+        if (state.status === "finished") return fail(409, ["La partida ya termino."]);
+        return ok({ state, userId, cardPlayed });
+      },
     // paso 2: es el turno de este jugador.
     ({ state }) => {
       const currentPlayer = state.playersOrder[state.currentIndex];
@@ -108,7 +111,12 @@ export const playCard = async (gameId, userId, cardPlayed, chosenColor) => {
     },
     // paso 4: la carta debe ser jugable sobre la superior (validator puro).
     // Si la superior es un comodin, se valida contra el color activo elegido.
+    // H28: un comodin exige chosenColor valido — sin el, activeColor quedaria
+    // null y el siguiente jugador podria tirar CUALQUIER carta sobre el.
     ({ state, newHand }) => {
+      if (cardPlayed.color === "wild" && !VALID_CARD_COLORS.includes(chosenColor)) {
+        return fail(400, ["Debes elegir un color al jugar un comodin."]);
+      }
       const topCard = state.discardPile[state.discardPile.length - 1] || null;
       return isCardPlayable(cardPlayed, topCard, state.activeColor)
         ? ok({ state, newHand, userId, cardPlayed })
@@ -175,6 +183,7 @@ export const playCard = async (gameId, userId, cardPlayed, chosenColor) => {
 
       return ok({ message: "Card played successfully", penalty: penaltyInfo });
     }
+    )
   );
 
   return toContract(result);
@@ -292,14 +301,16 @@ export const applyDraw = (state, userId, count) => {
  * @param {number} userId
  */
 export const drawCard = async (gameId, userId) => {
-  const result = await Either.pipe(
-    ok(gameId),
-    (id) => {
-      const state = getState(id);
-      return state
-        ? ok(state)
-        : fail(409, ["Aun no se ha repartido el mazo de este juego."]);
-    },
+  // H30: mutex por partida (misma razon que playCard).
+  const result = await withGameLock(gameId, () =>
+    Either.pipe(
+      ok(gameId),
+      (id) => {
+        const state = getState(id);
+        if (!state) return fail(409, ["Aun no se ha repartido el mazo de este juego."]);
+        if (state.status === "finished") return fail(409, ["La partida ya termino."]);
+        return ok(state);
+      },
     (state) => {
       const currentPlayer = state.playersOrder[state.currentIndex];
       return currentPlayer === userId
@@ -330,6 +341,7 @@ export const drawCard = async (gameId, userId) => {
 
       return ok({ message: "Card drawn successfully", card: drawnCards[0] });
     }
+    )
   );
 
   return toContract(result);

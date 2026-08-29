@@ -9,6 +9,7 @@ import {
   createGameForUser,
   joinGame,
   setPlayerReady,
+  setPlayerUnready,
   startGame,
   leaveGame,
   endGame,
@@ -121,6 +122,17 @@ export const joinGameHandler = async (req, res) => {
 
 export const setPlayerReadyHandler = async (req, res) => {
   const result = await setPlayerReady(req.params.id, req.user);
+
+  if (!result.success) {
+    return res.status(result.statusCode).json({ errors: result.errors });
+  }
+
+  return res.status(200).json(result.data);
+};
+
+// H35: quitar el "listo" (misma validacion que ready, flag invertido).
+export const setPlayerUnreadyHandler = async (req, res) => {
+  const result = await setPlayerUnready(req.params.id, req.user);
 
   if (!result.success) {
     return res.status(result.statusCode).json({ errors: result.errors });

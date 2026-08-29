@@ -110,6 +110,7 @@ export const memoize = (config = {}) => {
   middleware.set = cache.set;
   middleware.clear = cache.clear;
   middleware.prune = cache.prune;
+  middleware.invalidatePrefix = cache.invalidatePrefix;
 
   return middleware;
 };

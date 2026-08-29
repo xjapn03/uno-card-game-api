@@ -8,6 +8,9 @@ import { jest } from "@jest/globals";
 jest.unstable_mockModule("../../../src/repositories/game-state.repository.js", () => ({
   getState: jest.fn(),
   saveState: jest.fn(),
+  // withGameLock se mockea como passthrough (la serializacion se prueba en
+  // game-state.repository.test.js).
+  withGameLock: async (gameId, fn) => fn(),
   // appendToHistory se mockea con su implementacion real (push inmutable)
   // para que los services que la usan sigan componiendo el historial.
   appendToHistory: (history, entry) => [...history, entry],
@@ -23,12 +26,17 @@ jest.unstable_mockModule("../../../src/repositories/player.repository.js", () =>
 jest.unstable_mockModule("../../../src/repositories/score.repository.js", () => ({
   createScore: jest.fn(),
 }));
+// H2: game-status.service importa la invalidacion del leaderboard cacheado.
+jest.unstable_mockModule("../../../src/middlewares/cache.instance.js", () => ({
+  invalidateLeaderboard: jest.fn(),
+}));
 
 const { getState, saveState } =
   await import("../../../src/repositories/game-state.repository.js");
 const { updateGameById } = await import("../../../src/repositories/game.repository.js");
 const { findPlayerByUserId } = await import("../../../src/repositories/player.repository.js");
 const { createScore } = await import("../../../src/repositories/score.repository.js");
+const { invalidateLeaderboard } = await import("../../../src/middlewares/cache.instance.js");
 const {
   playCard,
   drawCard,
@@ -113,6 +121,20 @@ describe("turn.service", () => {
       expect(saved.activeColor).toBe("red"); // una carta normal fija el color activo
     });
 
+    test("rechaza jugar sobre una partida ya terminada (H30: sin doble score)", async () => {
+      // Arrange: el estado quedo marcado como finished (fin de partida previo).
+      getState.mockReturnValue(buildState({ status: "finished" }));
+
+      // Act
+      const result = await playCard(1, 1, { color: "red", value: "5" });
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(409);
+      expect(result.errors).toContain("La partida ya termino.");
+      expect(saveState).not.toHaveBeenCalled();
+    });
+
     test("un comodin guarda el color activo elegido (chosenColor)", async () => {
       // Arrange
       getState.mockReturnValue(
@@ -134,8 +156,8 @@ describe("turn.service", () => {
       expect(saved.activeColor).toBe("red");
     });
 
-    test("un comodin sin chosenColor deja el color activo en null (cualquier carta)", async () => {
-      // Arrange
+    test("un comodin sin chosenColor se rechaza con 400 (H28)", async () => {
+      // Arrange: un cliente malicioso emite play-card con wild pero sin color.
       getState.mockReturnValue(
         buildState({
           hands: {
@@ -147,11 +169,35 @@ describe("turn.service", () => {
       );
 
       // Act
-      await playCard(1, 1, { color: "wild", value: "wild" });
+      const result = await playCard(1, 1, { color: "wild", value: "wild" });
+
+      // Assert: sin chosenColor, activeColor quedaria null y el siguiente
+      // jugador podria tirar CUALQUIER carta sobre el comodin (regla rota).
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(400);
+      expect(result.errors).toContain("Debes elegir un color al jugar un comodin.");
+      expect(saveState).not.toHaveBeenCalled();
+    });
+
+    test("un comodin con chosenColor invalido se rechaza con 400 (H28)", async () => {
+      // Arrange: color inexistente (p. ej. "purple").
+      getState.mockReturnValue(
+        buildState({
+          hands: {
+            1: [{ color: "wild", value: "wild" }, { color: "blue", value: "7" }],
+            2: [{ color: "green", value: "3" }],
+          },
+          discardPile: [{ color: "yellow", value: "2" }],
+        })
+      );
+
+      // Act
+      const result = await playCard(1, 1, { color: "wild", value: "wild" }, "purple");
 
       // Assert
-      const saved = saveState.mock.calls[0][1];
-      expect(saved.activeColor).toBeNull();
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(400);
+      expect(saveState).not.toHaveBeenCalled();
     });
 
     test("un draw2 informa la penalidad al siguiente jugador", async () => {
@@ -726,8 +772,8 @@ describe("turn.service", () => {
         })
       );
 
-      // Act
-      const result = await playCard(1, 1, { color: "wild", value: "wild4" });
+      // Act: wild4 SIEMPRE llega con chosenColor (H28 lo exige).
+      const result = await playCard(1, 1, { color: "wild", value: "wild4" }, "red");
 
       // Assert
       expect(result.success).toBe(true);

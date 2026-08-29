@@ -3,13 +3,14 @@ import { jest } from "@jest/globals";
 jest.unstable_mockModule("../../../src/models/user.model.js", () => ({
   User: {
     create: jest.fn(),
+    findAll: jest.fn(),
     findByPk: jest.fn(),
     findOne: jest.fn(),
   },
 }));
 
 const { User } = await import("../../../src/models/user.model.js");
-const { createUser, findUserById, findUserByUsername, findUserByEmail } =
+const { createUser, findUserById, findUsersByIds, findUserByUsername, findUserByEmail } =
   await import("../../../src/repositories/user.repository.js");
 
 describe("user.repository", () => {
@@ -56,6 +57,45 @@ describe("user.repository", () => {
 
       // Assert
       expect(result).toBeNull();
+    });
+  });
+
+  describe("findUsersByIds (H9: batch para /state, /players y /scores)", () => {
+    test("llama a User.findAll con WHERE id IN y retorna objetos planos", async () => {
+      // Arrange
+      const mockUsers = [
+        { toJSON: () => ({ id: 1, username: "alice" }) },
+        { toJSON: () => ({ id: 2, username: "bob" }) },
+      ];
+      User.findAll.mockResolvedValue(mockUsers);
+
+      // Act
+      const result = await findUsersByIds([1, 2]);
+
+      // Assert
+      expect(User.findAll).toHaveBeenCalledWith({ where: { id: [1, 2] } });
+      expect(result).toEqual([
+        { id: 1, username: "alice" },
+        { id: 2, username: "bob" },
+      ]);
+    });
+
+    test("retorna [] sin tocar la BD cuando ids viene vacio", async () => {
+      // Act
+      const result = await findUsersByIds([]);
+
+      // Assert
+      expect(User.findAll).not.toHaveBeenCalled();
+      expect(result).toEqual([]);
+    });
+
+    test("retorna [] sin tocar la BD cuando ids es null", async () => {
+      // Act
+      const result = await findUsersByIds(null);
+
+      // Assert
+      expect(User.findAll).not.toHaveBeenCalled();
+      expect(result).toEqual([]);
     });
   });
 

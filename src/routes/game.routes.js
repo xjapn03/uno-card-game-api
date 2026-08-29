@@ -7,6 +7,7 @@ import {
   createGameSessionHandler,
   joinGameHandler,
   setPlayerReadyHandler,
+  setPlayerUnreadyHandler,
   startGameHandler,
   leaveGameHandler,
   endGameHandler,
@@ -35,6 +36,7 @@ router.delete("/:id", deleteGameHandler);
 router.post("/", authenticate, createGameSessionHandler);
 router.post("/:id/join", authenticate, joinGameHandler);
 router.post("/:id/ready", authenticate, setPlayerReadyHandler);
+router.post("/:id/unready", authenticate, setPlayerUnreadyHandler);
 router.post("/:id/start", authenticate, startGameHandler);
 router.post("/:id/leave", authenticate, leaveGameHandler);
 router.post("/:id/end", authenticate, endGameHandler);
