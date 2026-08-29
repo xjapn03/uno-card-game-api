@@ -78,11 +78,10 @@ services:
       context: ../uno-capstone-frontend
       dockerfile: Dockerfile
       args:
-        # REST relativo (nginx proxea /api): sin CORS ni :3000 para registrar/
-        # login desde la LAN. Socket DIRECTO al puerto 3000 del host (la IP de
-        # red local permite a la PC y a los dispositivos de la LAN).
+        # H53: REST y SOCKET al MISMO origen (nginx proxea /api y /socket.io
+        # con upgrade). Sin VITE_SOCKET_URL el cliente se conecta al origen
+        # que lo sirve: no hay IPs de LAN hardcodeadas en el build.
         VITE_API_URL: /api
-        VITE_SOCKET_URL: http://192.168.1.11:3000
     container_name: uno-frontend
     restart: unless-stopped
     depends_on:
