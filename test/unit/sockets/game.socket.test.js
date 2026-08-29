@@ -382,3 +382,85 @@ describe("game.socket (Req. 12 - eventos y broadcast)", () => {
     expect(alice.emit).toHaveBeenCalledWith("error", { statusCode: 409, errors: ["Juego no activo."] });
   });
 });
+
+describe("game.socket · desconexion (H15)", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  test("disconnect sin leave programa un abandono automatico tras la gracia", async () => {
+    // Arrange
+    const { connectionHandler, makeSocket, clients } = buildHarness();
+    const alice = makeSocket("s1", { userId: 1, username: "alice" });
+    const bob = makeSocket("s2", { userId: 2, username: "bob" });
+    connectionHandler(alice);
+    connectionHandler(bob);
+    alice.handlers.join(2);
+    leaveGame.mockResolvedValue({ success: true, data: { message: "User left the game successfully" } });
+    setupEnrichedState();
+
+    // Act: alice cierra la pestana sin emitir leave.
+    await alice.handlers.disconnect();
+    // Dentro de la gracia NO se abandona.
+    await jest.advanceTimersByTimeAsync(15_000);
+    expect(leaveGame).not.toHaveBeenCalled();
+    // Pasada la gracia, se abandona y se avisa a la sala.
+    await jest.advanceTimersByTimeAsync(15_000);
+    expect(leaveGame).toHaveBeenCalledWith("2", { userId: 1, username: "alice" });
+    const payload = bob.emit.mock.calls.find(([event]) => event === "player-left")?.[1];
+    expect(payload).toMatchObject({ user_id: 1, user: "alice" });
+  });
+
+  test("la reconexion del mismo usuario cancela el abandono pendiente", async () => {
+    // Arrange
+    const { connectionHandler, makeSocket } = buildHarness();
+    const alice = makeSocket("s1", { userId: 1, username: "alice" });
+    connectionHandler(alice);
+    alice.handlers.join(2);
+
+    // Act: alice se desconecta y reconecta (socket nuevo) antes de la gracia.
+    await alice.handlers.disconnect();
+    const alice2 = makeSocket("s3", { userId: 1, username: "alice" });
+    connectionHandler(alice2);
+    await jest.advanceTimersByTimeAsync(60_000);
+
+    // Assert: el auto-leave se cancelo (no hubo abandono).
+    expect(leaveGame).not.toHaveBeenCalled();
+  });
+
+  test("con otro socket del mismo usuario conectado no se programa abandono", async () => {
+    // Arrange: alice en dos pestanas; una se desconecta.
+    const { connectionHandler, makeSocket } = buildHarness();
+    const aliceTab1 = makeSocket("s1", { userId: 1, username: "alice" });
+    const aliceTab2 = makeSocket("s2", { userId: 1, username: "alice" });
+    connectionHandler(aliceTab1);
+    connectionHandler(aliceTab2);
+    aliceTab1.handlers.join(2);
+
+    // Act
+    await aliceTab1.handlers.disconnect();
+    await jest.advanceTimersByTimeAsync(60_000);
+
+    // Assert: la otra pestana mantiene la partida viva.
+    expect(leaveGame).not.toHaveBeenCalled();
+  });
+
+  test("sin salas unidas la desconexion no programa nada", async () => {
+    // Arrange
+    const { connectionHandler, makeSocket } = buildHarness();
+    const alice = makeSocket("s1", { userId: 1, username: "alice" });
+    connectionHandler(alice);
+
+    // Act
+    await alice.handlers.disconnect();
+    await jest.advanceTimersByTimeAsync(60_000);
+
+    // Assert
+    expect(leaveGame).not.toHaveBeenCalled();
+  });
+});

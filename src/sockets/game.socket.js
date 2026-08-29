@@ -74,12 +74,77 @@ const respond = async (socket, io, gameId, result, event, buildPayload) => {
   return socket.emit("error", { statusCode: result.statusCode, errors: result.errors });
 };
 
+// ============================================================================
+// Desconexion con gracia (H15)
+// ----------------------------------------------------------------------------
+// Si un cliente se desconecta sin emitir "leave" (cierra la pestana, pierde
+// la red), se programa un abandono automatico tras GRACE_MS. Si el mismo
+// usuario reconecta antes de que expire el plazo, el abandono se cancela
+// (socket.io conecta con un socket NUEVO y un handshake nuevo). Si el usuario
+// conserva OTRO socket conectado (multi-pestana), no se programa nada.
+// ============================================================================
+const GRACE_MS = 30_000;
+
+// userId -> Map(gameId -> timeout) de abandonos pendientes por desconexion.
+const pendingLeaves = new Map();
+
+// Cancela el auto-leave pendiente de un usuario para una partida.
+const cancelPendingLeave = (userId, gameId) => {
+  const byUser = pendingLeaves.get(userId);
+  if (!byUser) return;
+  const timer = byUser.get(String(gameId));
+  if (timer) {
+    clearTimeout(timer);
+    byUser.delete(String(gameId));
+    if (byUser.size === 0) pendingLeaves.delete(userId);
+  }
+};
+
+// Programa el abandono de una partida tras el grace period. Usa el MISMO
+// service que el leave manual (game-session.service) y el mismo broadcast.
+const scheduleAutoLeave = (socket, io, gameId) => {
+  const gameKey = String(gameId);
+  const user = socket.data.user;
+  const userId = user.userId;
+
+  const timer = setTimeout(async () => {
+    pendingLeaves.get(userId)?.delete(gameKey);
+    if (pendingLeaves.get(userId)?.size === 0) pendingLeaves.delete(userId);
+
+    const result = await leaveGame(gameId, user);
+    if (result.success) {
+      const payload = await withTurnInfo(gameId, userId, {
+        user_id: userId,
+        user: user.username,
+        ...result.data,
+      });
+      await notifyRoom(io, gameId, "player-left", payload);
+    }
+  }, GRACE_MS);
+  // No mantener vivo el proceso solo por un auto-leave pendiente.
+  if (typeof timer.unref === "function") timer.unref();
+
+  if (!pendingLeaves.has(userId)) pendingLeaves.set(userId, new Map());
+  pendingLeaves.get(userId).set(gameKey, timer);
+};
+
 export const registerGameSocketHandlers = (io) => {
   io.on("connection", (socket) => {
     const { userId, username } = socket.data.user;
 
+    // H15: el usuario reconecto (socket NUEVO + handshake) -> se cancelan los
+    // abandonos pendientes programados por su desconexion anterior.
+    const pending = pendingLeaves.get(userId);
+    if (pending) {
+      for (const timer of pending.values()) clearTimeout(timer);
+      pendingLeaves.delete(userId);
+    }
+
     // Unirse a la sala del juego (para recibir broadcasts de esa partida).
+    // Se registran las salas para poder auto-abandonarlas en "disconnect" (H15).
     socket.on("join", (gameId) => {
+      socket.data.joinedGames ??= new Set();
+      socket.data.joinedGames.add(String(gameId));
       socket.join(`game:${gameId}`);
       socket.emit("joined", { game_id: gameId, user: username });
       notifyRoom(io, gameId, "player-joined", { user_id: userId, user: username });
@@ -163,6 +228,8 @@ export const registerGameSocketHandlers = (io) => {
     // (el payload trae game_over/winner para que el frontend muestre el fin).
     // leaveGame espera el OBJETO user (igual que el controller HTTP), no el id.
     socket.on("leave", async (gameId) => {
+      // Abandono explicito: se cancela cualquier auto-leave pendiente.
+      cancelPendingLeave(userId, gameId);
       const result = await leaveGame(gameId, socket.data.user);
       if (result.success) {
         const payload = await withTurnInfo(gameId, userId, {
@@ -175,7 +242,23 @@ export const registerGameSocketHandlers = (io) => {
       return socket.emit("error", { statusCode: result.statusCode, errors: result.errors });
     });
 
-    // Desconexion limpia: socket.io abandona las salas automaticamente.
-    socket.on("disconnect", () => {});
+    // Desconexion (H15): cierre de pestana o perdida de red sin "leave".
+    // Se programa un abandono automatico con gracia para permitir la
+    // reconexion; si el usuario conserva otro socket (multi-pestana), la
+    // partida sigue viva y no se programa nada.
+    socket.on("disconnect", async () => {
+      const joinedGames = socket.data.joinedGames ?? new Set();
+      if (joinedGames.size === 0) return;
+
+      const sockets = await io.fetchSockets();
+      const stillConnected = sockets.some(
+        (s) => s.id !== socket.id && s.data.user?.userId === userId
+      );
+      if (stillConnected) return;
+
+      for (const gameId of joinedGames) {
+        scheduleAutoLeave(socket, io, gameId);
+      }
+    });
   });
 };
