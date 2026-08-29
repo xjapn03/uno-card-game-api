@@ -9,6 +9,10 @@ jest.unstable_mockModule("../../../src/repositories/score.repository.js", () => 
   deleteScoreById: jest.fn(),
 }));
 
+jest.unstable_mockModule("../../../src/repositories/player.repository.js", () => ({
+  findPlayerById: jest.fn(),
+}));
+
 const {
   createScore,
   findAllScores,
@@ -16,6 +20,7 @@ const {
   updateScoreById,
   deleteScoreById,
 } = await import("../../../src/repositories/score.repository.js");
+const { findPlayerById } = await import("../../../src/repositories/player.repository.js");
 
 const { validateScoreData } = await import("../../../src/validators/score.validator.js");
 const {
@@ -237,14 +242,16 @@ describe("score.service", () => {
   });
 
   describe("editScore", () => {
-    test("retorna success con el score actualizado", async () => {
+    test("retorna success con el score actualizado cuando el usuario es dueno", async () => {
       // Arrange
       const scoreData = { playerId: 1, gameId: 1, score: 250 };
       const updated = { id: 1, ...scoreData };
+      findScoreById.mockResolvedValue({ id: 1, playerId: 1, gameId: 1, score: 200 });
+      findPlayerById.mockResolvedValue({ id: 1, userId: 7 });
       updateScoreById.mockResolvedValue(updated);
 
       // Act
-      const result = await editScore(1, scoreData);
+      const result = await editScore(1, scoreData, 7);
 
       // Assert
       expect(updateScoreById).toHaveBeenCalledWith(1, scoreData);
@@ -256,7 +263,7 @@ describe("score.service", () => {
       const scoreData = { score: -5 };
 
       // Act
-      const result = await editScore(1, scoreData);
+      const result = await editScore(1, scoreData, 7);
 
       // Assert
       expect(updateScoreById).not.toHaveBeenCalled();
@@ -266,25 +273,42 @@ describe("score.service", () => {
 
     test("retorna error cuando el score a actualizar no existe", async () => {
       // Arrange
-      updateScoreById.mockResolvedValue(null);
+      findScoreById.mockResolvedValue(null);
 
       // Act
-      const result = await editScore(99, { playerId: 1, gameId: 1, score: 250 });
+      const result = await editScore(99, { playerId: 1, gameId: 1, score: 250 }, 7);
 
       // Assert
       expect(result.success).toBe(false);
       expect(result.errors).toContain("Score no encontrado.");
     });
 
+    test("retorna 403 cuando el score pertenece a otro usuario", async () => {
+      // Arrange
+      findScoreById.mockResolvedValue({ id: 1, playerId: 1, gameId: 1, score: 200 });
+      findPlayerById.mockResolvedValue({ id: 1, userId: 7 });
+
+      // Act: el usuario 8 intenta editar el score del usuario 7.
+      const result = await editScore(1, { playerId: 1, gameId: 1, score: 999 }, 8);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(403);
+      expect(result.errors).toContain("No puedes modificar un score ajeno.");
+      expect(updateScoreById).not.toHaveBeenCalled();
+    });
+
     test("retorna errors cuando el update lanza ForeignKeyViolationError", async () => {
       // Arrange
       const scoreData = { playerId: 1, gameId: 1, score: 250 };
+      findScoreById.mockResolvedValue({ id: 1, playerId: 1, gameId: 1, score: 200 });
+      findPlayerById.mockResolvedValue({ id: 1, userId: 7 });
       updateScoreById.mockRejectedValue(
         new ForeignKeyViolationError("El jugador especificado (playerId) no existe.")
       );
 
       // Act
-      const result = await editScore(1, scoreData);
+      const result = await editScore(1, scoreData, 7);
 
       // Assert
       expect(result.success).toBe(false);
@@ -293,12 +317,14 @@ describe("score.service", () => {
   });
 
   describe("removeScore", () => {
-    test("retorna success cuando el score fue eliminado", async () => {
+    test("retorna success cuando el usuario es dueno y el score fue eliminado", async () => {
       // Arrange
+      findScoreById.mockResolvedValue({ id: 1, playerId: 1, gameId: 1, score: 200 });
+      findPlayerById.mockResolvedValue({ id: 1, userId: 7 });
       deleteScoreById.mockResolvedValue(true);
 
       // Act
-      const result = await removeScore(1);
+      const result = await removeScore(1, 7);
 
       // Assert
       expect(deleteScoreById).toHaveBeenCalledWith(1);
@@ -307,14 +333,28 @@ describe("score.service", () => {
 
     test("retorna error cuando el score no existe", async () => {
       // Arrange
-      deleteScoreById.mockResolvedValue(false);
+      findScoreById.mockResolvedValue(null);
 
       // Act
-      const result = await removeScore(99);
+      const result = await removeScore(99, 7);
 
       // Assert
       expect(result.success).toBe(false);
       expect(result.errors).toContain("Score no encontrado.");
+    });
+
+    test("retorna 403 cuando el score pertenece a otro usuario", async () => {
+      // Arrange
+      findScoreById.mockResolvedValue({ id: 1, playerId: 1, gameId: 1, score: 200 });
+      findPlayerById.mockResolvedValue({ id: 1, userId: 7 });
+
+      // Act
+      const result = await removeScore(1, 8);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(403);
+      expect(deleteScoreById).not.toHaveBeenCalled();
     });
   });
 });

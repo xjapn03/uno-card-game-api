@@ -15,7 +15,8 @@
 
 services:
   db:
-    image: postgres:16-alpine
+    # H54: version menor fijada (PostgreSQL 16.15) — builds reproducibles.
+    image: postgres:16.15-alpine
     container_name: uno-postgres
     restart: unless-stopped
     environment:
@@ -50,9 +51,13 @@ services:
       DB_PORT: 5432
       DB_NAME: ${DB_NAME:-uno_capstone}
       DB_USER: ${DB_USER:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-postgres}
-      DB_SEED: ${DB_SEED:-true}       # true: trunca y siembra datos de prueba
-      JWT_SECRET: ${JWT_SECRET:-dev-secret}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}   # H24: en produccion es OBLIGATORIO
+                                              # (nunca "postgres"; el servidor aborta)
+      DB_SEED: ${DB_SEED:-false}       # H52: false por defecto; el seed es idempotente
+                                       # (no borra datos). Reset total EXPLICITO:
+                                       # DB_SEED=true DB_RESET=true (solo dev).
+      JWT_SECRET: ${JWT_SECRET:-dev-secret}   # H24: en produccion es OBLIGATORIO
+                                              # (nunca "dev-secret"; el servidor aborta)
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       # CORS: localhost + IP de red local (para probar desde mobile/dispositivos).
@@ -73,11 +78,10 @@ services:
       context: ../uno-capstone-frontend
       dockerfile: Dockerfile
       args:
-        # REST relativo (nginx proxea /api): sin CORS ni :3000 para registrar/
-        # login desde la LAN. Socket DIRECTO al puerto 3000 del host (la IP de
-        # red local permite a la PC y a los dispositivos de la LAN).
+        # H53: REST y SOCKET al MISMO origen (nginx proxea /api y /socket.io
+        # con upgrade). Sin VITE_SOCKET_URL el cliente se conecta al origen
+        # que lo sirve: no hay IPs de LAN hardcodeadas en el build.
         VITE_API_URL: /api
-        VITE_SOCKET_URL: http://192.168.1.11:3000
     container_name: uno-frontend
     restart: unless-stopped
     depends_on:
@@ -133,6 +137,9 @@ services:
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: admin
+      # H56: admin/admin es SOLO para desarrollo local. NUNCA exponer este
+      # servicio a una red publica sin cambiar credenciales (o sin un proxy
+      # de autenticacion delante); en una demo se apaga con el profile.
       # Datasource y dashboards provisionados desde ./infra/grafana
       GF_PATHS_PROVISIONING: /etc/grafana/provisioning
     ports:

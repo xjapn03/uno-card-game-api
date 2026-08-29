@@ -7,7 +7,9 @@ import {
   addPlayerToGame,
   removePlayerFromGame,
   findParticipation,
+  findPlayersByGame,
   markPlayerReady,
+  unmarkPlayerReady,
   areAllPlayersReady,
   countPlayersInGame,
 } from "../repositories/game-player.repository.js";
@@ -17,6 +19,8 @@ import {
   removePlayerFromState,
   recordLeaver,
   hasLeft,
+  expireFinishedState,
+  withGameLock,
 } from "../repositories/game-state.repository.js";
 import {
   createPlayer,
@@ -111,7 +115,8 @@ export const joinGame = async (gameId, user) => {
   return toContract(result);
 };
 
-export const setPlayerReady = async (gameId, user) => {
+// H35: una sola pipeline para ready/unready (solo cambia el flag y el mensaje).
+const updatePlayerReady = async (gameId, user, isReady) => {
   const result = await Either.pipe(
     ok(gameId),
     findGameOrFail,
@@ -122,13 +127,20 @@ export const setPlayerReady = async (gameId, user) => {
         : fail(404, ["El usuario no esta en el juego."]);
     },
     async () => {
-      await markPlayerReady(gameId, user.userId);
-      return ok({ message: "Player ready" });
+      if (isReady) await markPlayerReady(gameId, user.userId);
+      else await unmarkPlayerReady(gameId, user.userId);
+      return ok({ message: isReady ? "Player ready" : "Player not ready" });
     }
   );
 
   return toContract(result);
 };
+
+export const setPlayerReady = (gameId, user) => updatePlayerReady(gameId, user, true);
+
+// H35: desmarcarse de "listo" — quien se marco por error ya no queda atascado
+// esperando a que el creador inicie.
+export const setPlayerUnready = (gameId, user) => updatePlayerReady(gameId, user, false);
 
 export const startGame = async (gameId, user) => {
   const result = await Either.pipe(
@@ -164,62 +176,71 @@ export const startGame = async (gameId, user) => {
 };
 
 export const leaveGame = async (gameId, user) => {
-  const result = await Either.pipe(
-    ok(gameId),
-    findGameOrFail,
-    async (game) =>
-      game.status === "finished"
-        ? fail(409, ["No se puede abandonar un juego finalizado."])
-        : ok(game),
-    async () => {
-      const participation = await findParticipation(user.userId, gameId);
-      return participation
-        ? ok(participation)
-        : fail(404, ["El usuario no esta en el juego."]);
-    },
-    async () => {
-      await removePlayerFromGame(gameId, user.userId);
-      recordLeaver(gameId, user.userId);
+  // H30: mutex por partida — evita que un leave concurrente con el ultimo
+  // play-card finalice/duplique la partida.
+  const result = await withGameLock(gameId, () =>
+    Either.pipe(
+      ok(gameId),
+      findGameOrFail,
+      async (game) =>
+        game.status === "finished"
+          ? fail(409, ["No se puede abandonar un juego finalizado."])
+          : ok(game),
+      async (game) => {
+        const participation = await findParticipation(user.userId, gameId);
+        return participation
+          ? ok({ game, participation })
+          : fail(404, ["El usuario no esta en el juego."]);
+      },
+      async ({ game }) => {
+        await removePlayerFromGame(gameId, user.userId);
+        recordLeaver(gameId, user.userId);
 
-      // Partida ya repartida (estado en memoria): se quita al jugador del
-      // estado. Si quedan menos de 2, el ultimo que quedo GANA y la partida
-      // termina (o termina sin ganador si no quedo nadie).
-      const state = getState(gameId);
-      if (state) {
-        const nextState = removePlayerFromState(state, user.userId);
-        saveState(gameId, nextState);
+        // Partida ya repartida (estado en memoria): se quita al jugador del
+        // estado. Si quedan menos de 2, la partida termina SIN ganador (H31
+        // revisado: un abandono no es una victoria — no hay manos rivales).
+        const state = getState(gameId);
+        if (state) {
+          const nextState = removePlayerFromState(state, user.userId);
+          saveState(gameId, nextState);
 
-        if (nextState.playersOrder.length < 2) {
-          if (nextState.playersOrder.length === 1) {
-            const { winnerId, total } = await finishGameWithWinner(
-              gameId,
-              nextState,
-              nextState.playersOrder[0]
-            );
-            return ok({
-              message: "User left the game successfully",
-              game_over: true,
-              winner: winnerId,
-              score: total,
-            });
+          if (nextState.playersOrder.length < 2) {
+            // H31 (revisado): con 1 jugador restante se usaba
+            // finishGameWithWinner -> registraba una victoria con score 0,
+            // contaminando el leaderboard con victorias fantasma (empujaba
+            // perdedores reales fuera del top 10 por el LIMIT). Misma
+            // semantica que 0 jugadores: la partida termina sin ganador.
+            await finishGameNoWinner(gameId, nextState);
+            return ok({ message: "User left the game successfully", game_over: true });
           }
-          await finishGameNoWinner(gameId, nextState);
+
+          return ok({ message: "User left the game successfully" });
+        }
+
+        // Sin partida repartida (sala waiting): si quedan menos de 2 jugadores
+        // la partida no puede arrancar -> se finaliza para que no quede colgada.
+        const remaining = await countPlayersInGame(gameId);
+        if (remaining < 2) {
+          await updateGameById(gameId, { status: "finished" });
+          // H14: la sala murio; sus leavers no deben quedarse en memoria.
+          expireFinishedState(gameId);
           return ok({ message: "User left the game successfully", game_over: true });
+        }
+
+        // H34: si el CREADOR abandona la sala waiting, la creacion se
+        // transfiere al jugador que lleva mas tiempo (findPlayersByGame ordena
+        // por joinedAt ASC). Sin esto la partida quedaria huerfana: solo el
+        // creador puede iniciarla (startGame).
+        if (game.status === "waiting" && game.creatorId === user.userId) {
+          const participations = await findPlayersByGame(gameId);
+          if (participations.length > 0) {
+            await updateGameById(gameId, { creatorId: participations[0].userId });
+          }
         }
 
         return ok({ message: "User left the game successfully" });
       }
-
-      // Sin partida repartida (sala waiting): si quedan menos de 2 jugadores
-      // la partida no puede arrancar -> se finaliza para que no quede colgada.
-      const remaining = await countPlayersInGame(gameId);
-      if (remaining < 2) {
-        await updateGameById(gameId, { status: "finished" });
-        return ok({ message: "User left the game successfully", game_over: true });
-      }
-
-      return ok({ message: "User left the game successfully" });
-    }
+    )
   );
 
   return toContract(result);
@@ -239,6 +260,10 @@ export const endGame = async (gameId, user) => {
         : fail(409, ["El juego no esta en progreso."]),
     async () => {
       await updateGameById(gameId, { status: "finished" });
+      // H14: si hay estado en memoria (partida repartida), se marca finished
+      // para que el TTL lo purgue; la BD queda como fuente de verdad.
+      const state = getState(gameId);
+      if (state) saveState(gameId, { ...state, status: "finished" });
       return ok({ message: "Game ended successfully" });
     }
   );

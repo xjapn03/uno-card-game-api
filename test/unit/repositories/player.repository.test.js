@@ -10,7 +10,7 @@ jest.unstable_mockModule("../../../src/models/player.model.js", () => ({
 }));
 
 const { Player } = await import("../../../src/models/player.model.js");
-const { createPlayer, findAllPlayers, findPlayerById, findPlayerByUserId, updatePlayerById, deletePlayerById } =
+const { createPlayer, findAllPlayers, findPlayerById, findPlayersByIds, findPlayerByUserId, updatePlayerById, deletePlayerById } =
   await import("../../../src/repositories/player.repository.js");
 
 describe("player.repository", () => {
@@ -61,6 +61,45 @@ describe("player.repository", () => {
       const result = await findAllPlayers();
 
       // Assert
+      expect(result).toEqual([]);
+    });
+  });
+
+  describe("findPlayersByIds (H9: batch para /scores)", () => {
+    test("llama a Player.findAll con WHERE id IN y retorna objetos planos", async () => {
+      // Arrange
+      const mockPlayers = [
+        { toJSON: () => ({ id: 1, userId: 1, name: "Alice" }) },
+        { toJSON: () => ({ id: 2, userId: 2, name: "Bob" }) },
+      ];
+      Player.findAll.mockResolvedValue(mockPlayers);
+
+      // Act
+      const result = await findPlayersByIds([1, 2]);
+
+      // Assert
+      expect(Player.findAll).toHaveBeenCalledWith({ where: { id: [1, 2] } });
+      expect(result).toEqual([
+        { id: 1, userId: 1, name: "Alice" },
+        { id: 2, userId: 2, name: "Bob" },
+      ]);
+    });
+
+    test("retorna [] sin tocar la BD cuando ids viene vacio", async () => {
+      // Act
+      const result = await findPlayersByIds([]);
+
+      // Assert
+      expect(Player.findAll).not.toHaveBeenCalled();
+      expect(result).toEqual([]);
+    });
+
+    test("retorna [] sin tocar la BD cuando ids es null", async () => {
+      // Act
+      const result = await findPlayersByIds(null);
+
+      // Assert
+      expect(Player.findAll).not.toHaveBeenCalled();
       expect(result).toEqual([]);
     });
   });

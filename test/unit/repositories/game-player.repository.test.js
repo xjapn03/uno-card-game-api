@@ -18,6 +18,7 @@ const {
   findPlayersByGame,
   findParticipation,
   markPlayerReady,
+  unmarkPlayerReady,
   areAllPlayersReady,
   countPlayersInGame,
 } = await import("../../../src/repositories/game-player.repository.js");
@@ -138,6 +139,34 @@ describe("game-player.repository", () => {
 
       // Act
       const result = await markPlayerReady(1, 2);
+
+      // Assert
+      expect(result).toBe(false);
+    });
+  });
+
+  describe("unmarkPlayerReady (H35)", () => {
+    test("retorna true cuando se actualizo al menos una fila", async () => {
+      // Arrange
+      GamePlayer.update.mockResolvedValue([1]);
+
+      // Act
+      const result = await unmarkPlayerReady(1, 2);
+
+      // Assert
+      expect(GamePlayer.update).toHaveBeenCalledWith(
+        { isReady: false },
+        { where: { gameId: 1, userId: 2 } }
+      );
+      expect(result).toBe(true);
+    });
+
+    test("retorna false cuando no hay filas actualizadas", async () => {
+      // Arrange
+      GamePlayer.update.mockResolvedValue([0]);
+
+      // Act
+      const result = await unmarkPlayerReady(1, 2);
 
       // Assert
       expect(result).toBe(false);

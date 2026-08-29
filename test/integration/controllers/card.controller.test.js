@@ -9,13 +9,72 @@ jest.unstable_mockModule("../../../src/services/card.service.js", () => ({
   removeCard: jest.fn(),
 }));
 
+jest.unstable_mockModule("jsonwebtoken", () => {
+  const verify = jest.fn();
+  return { __esModule: true, default: { verify }, verify };
+});
+
+jest.unstable_mockModule("../../../src/repositories/blacklisted-token.repository.js", () => ({
+  isTokenBlacklisted: jest.fn(),
+  addToBlacklist: jest.fn(),
+}));
+
+const { verify } = await import("jsonwebtoken");
+const { isTokenBlacklisted } = await import(
+  "../../../src/repositories/blacklisted-token.repository.js"
+);
 const { registerCard, listCards, getCard, editCard, removeCard } =
   await import("../../../src/services/card.service.js");
 const { app } = await import("../../../src/app.js");
 
+// H23: devuelve un request de supertest que inyecta el Bearer token valido en
+// cada peticion. `request(app)` no expone .set (solo el Test tras .get/.post/
+// ...), por eso se envuelve con un Proxy que lo agrega a cada Test generado.
+const authRequest = (app) =>
+  new Proxy(request(app), {
+    get(target, prop) {
+      const value = target[prop];
+      if (typeof value !== "function") return value;
+      return (...args) => value.apply(target, args).set("Authorization", "Bearer valid-token");
+    },
+  });
+
 describe("cards.controller (integracion)", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    verify.mockImplementation(() => ({
+      userId: 1,
+      username: "alice",
+      email: "a@b.c",
+      jti: "jti-1",
+      exp: 9999999999,
+    }));
+    isTokenBlacklisted.mockResolvedValue(false);
+  });
+
+  describe("autenticacion (H23)", () => {
+    test("retorna 401 sin token", async () => {
+      // Act
+      const response = await request(app).get("/api/cards");
+
+      // Assert
+      expect(response.status).toBe(401);
+      expect(listCards).not.toHaveBeenCalled();
+    });
+
+    test("retorna 401 con token invalido", async () => {
+      // Arrange
+      verify.mockImplementation(() => {
+        throw new Error("Token invalido o expirado.");
+      });
+
+      // Act
+      const response = await request(app).get("/api/cards").set("Authorization", "Bearer bad-token");
+
+      // Assert
+      expect(response.status).toBe(401);
+      expect(listCards).not.toHaveBeenCalled();
+    });
   });
 
   describe("POST /api/cards", () => {
@@ -27,7 +86,7 @@ describe("cards.controller (integracion)", () => {
       });
 
       // Act
-      const response = await request(app)
+      const response = await authRequest(app)
         .post("/api/cards")
         .send({ color: "blue", value: "3", gameId: 1 });
 
@@ -44,7 +103,7 @@ describe("cards.controller (integracion)", () => {
       });
 
       // Act
-      const response = await request(app).post("/api/cards").send({ color: "purple" });
+      const response = await authRequest(app).post("/api/cards").send({ color: "purple" });
 
       // Assert
       expect(response.status).toBe(400);
@@ -59,7 +118,7 @@ describe("cards.controller (integracion)", () => {
       });
 
       // Act
-      const response = await request(app)
+      const response = await authRequest(app)
         .post("/api/cards")
         .send({ color: "blue", value: "3", gameId: 999 });
 
@@ -81,7 +140,7 @@ describe("cards.controller (integracion)", () => {
       });
 
       // Act
-      const response = await request(app).get("/api/cards");
+      const response = await authRequest(app).get("/api/cards");
 
       // Assert
       expect(response.status).toBe(200);
@@ -95,7 +154,7 @@ describe("cards.controller (integracion)", () => {
       getCard.mockResolvedValue({ success: true, data: { id: 1, color: "blue", value: "3", gameId: 1 } });
 
       // Act
-      const response = await request(app).get("/api/cards/1");
+      const response = await authRequest(app).get("/api/cards/1");
 
       // Assert
       expect(getCard).toHaveBeenCalledWith("1");
@@ -108,7 +167,7 @@ describe("cards.controller (integracion)", () => {
       getCard.mockResolvedValue({ success: false, errors: ["Carta no encontrada."] });
 
       // Act
-      const response = await request(app).get("/api/cards/99");
+      const response = await authRequest(app).get("/api/cards/99");
 
       // Assert
       expect(response.status).toBe(404);
@@ -125,7 +184,7 @@ describe("cards.controller (integracion)", () => {
       });
 
       // Act
-      const response = await request(app).put("/api/cards/1").send({ color: "green" });
+      const response = await authRequest(app).put("/api/cards/1").send({ color: "green" });
 
       // Assert
       expect(editCard).toHaveBeenCalledWith("1", { color: "green" });
@@ -138,7 +197,7 @@ describe("cards.controller (integracion)", () => {
       editCard.mockResolvedValue({ success: false, errors: ["El valor de la carta es obligatorio."] });
 
       // Act
-      const response = await request(app).put("/api/cards/1").send({ color: "green" });
+      const response = await authRequest(app).put("/api/cards/1").send({ color: "green" });
 
       // Assert
       expect(response.status).toBe(400);
@@ -150,7 +209,7 @@ describe("cards.controller (integracion)", () => {
       editCard.mockResolvedValue({ success: false, errors: ["Carta no encontrada."] });
 
       // Act
-      const response = await request(app).put("/api/cards/99").send({ color: "green", value: "3", gameId: 1 });
+      const response = await authRequest(app).put("/api/cards/99").send({ color: "green", value: "3", gameId: 1 });
 
       // Assert
       expect(response.status).toBe(404);
@@ -164,7 +223,7 @@ describe("cards.controller (integracion)", () => {
       removeCard.mockResolvedValue({ success: true });
 
       // Act
-      const response = await request(app).delete("/api/cards/1");
+      const response = await authRequest(app).delete("/api/cards/1");
 
       // Assert
       expect(removeCard).toHaveBeenCalledWith("1");
@@ -176,7 +235,7 @@ describe("cards.controller (integracion)", () => {
       removeCard.mockResolvedValue({ success: false, errors: ["Carta no encontrada."] });
 
       // Act
-      const response = await request(app).delete("/api/cards/99");
+      const response = await authRequest(app).delete("/api/cards/99");
 
       // Assert
       expect(response.status).toBe(404);

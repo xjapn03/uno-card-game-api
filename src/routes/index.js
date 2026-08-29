@@ -5,6 +5,7 @@ import cardRoutes from "./card.routes.js";
 import scoreRoutes from "./score.routes.js";
 import { trackingStatsRouter } from "./tracking-stats.routes.js";
 import authRoutes from "./auth.routes.js";
+import statsRoutes from "./stats.routes.js";
 
 const router = Router();
 
@@ -14,5 +15,6 @@ router.use("/cards", cardRoutes);
 router.use("/scores", scoreRoutes);
 router.use("/stats", trackingStatsRouter);
 router.use("/auth", authRoutes);
+router.use("/stats", statsRoutes);
 
 export default router;

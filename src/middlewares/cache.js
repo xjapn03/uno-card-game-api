@@ -146,6 +146,16 @@ export function createCache({ max = 50, maxAge = 30000 } = {}) {
   // Expulsa todas las entradas expiradas (llamada "manual" de mantenimiento).
   const prune = () => pruneExpired();
 
+  // H3: invalidacion SELECTIVA. Elimina solo las entradas cuya clave contenga
+  // `prefix` (p. ej. "/api/stats/leaderboard"). Reemplaza al clear() global en
+  // la invalidacion por escritura: una escritura en /api/scores no debe vaciar
+  // toda la cache (incluidas claves de otros recursos).
+  const invalidatePrefix = (prefix) => {
+    for (const key of Array.from(store.keys())) {
+      if (key.includes(prefix)) remove(key);
+    }
+  };
+
   // Conteo exacto recalculado con un ACUMULATOR (reduce) sobre el almacen.
   const count = () =>
     Array.from(store.values()).reduce((acumulador) => acumulador + 1, 0);
@@ -166,5 +176,5 @@ export function createCache({ max = 50, maxAge = 30000 } = {}) {
     size = 0;
   };
 
-  return { set, get, prune, count, stats, clear };
+  return { set, get, prune, count, stats, clear, invalidatePrefix };
 }

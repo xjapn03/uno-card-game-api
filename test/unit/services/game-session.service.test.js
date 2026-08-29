@@ -10,7 +10,9 @@ jest.unstable_mockModule("../../../src/repositories/game-player.repository.js", 
   addPlayerToGame: jest.fn(),
   removePlayerFromGame: jest.fn(),
   findParticipation: jest.fn(),
+  findPlayersByGame: jest.fn(),
   markPlayerReady: jest.fn(),
+  unmarkPlayerReady: jest.fn(),
   areAllPlayersReady: jest.fn(),
   countPlayersInGame: jest.fn(),
 }));
@@ -28,6 +30,9 @@ jest.unstable_mockModule("../../../src/repositories/game-state.repository.js", (
   saveState: jest.fn(),
   recordLeaver: jest.fn(),
   hasLeft: jest.fn(() => false),
+  expireFinishedState: jest.fn(),
+  // withGameLock: passthrough (la serializacion se prueba aparte).
+  withGameLock: async (gameId, fn) => fn(),
   removePlayerFromState: (state, userId) => ({
     ...state,
     playersOrder: state.playersOrder.filter((id) => id !== userId),
@@ -46,13 +51,15 @@ const {
   addPlayerToGame,
   removePlayerFromGame,
   findParticipation,
+  findPlayersByGame,
   markPlayerReady,
+  unmarkPlayerReady,
   areAllPlayersReady,
   countPlayersInGame,
 } = await import("../../../src/repositories/game-player.repository.js");
 const { createPlayer, findPlayerByUserId } =
   await import("../../../src/repositories/player.repository.js");
-const { getState, saveState, recordLeaver, hasLeft } =
+const { getState, saveState, recordLeaver, hasLeft, expireFinishedState } =
   await import("../../../src/repositories/game-state.repository.js");
 const { finishGameWithWinner, finishGameNoWinner } =
   await import("../../../src/services/game-status.service.js");
@@ -62,6 +69,7 @@ const {
   createGameForUser,
   joinGame,
   setPlayerReady,
+  setPlayerUnready,
   startGame,
   leaveGame,
   endGame,
@@ -316,6 +324,50 @@ describe("game-session.service", () => {
     });
   });
 
+  describe("setPlayerUnready (H35)", () => {
+    test("quita el listo cuando el jugador esta en el juego", async () => {
+      // Arrange
+      findGameById.mockResolvedValue({ id: 1, status: "waiting" });
+      findParticipation.mockResolvedValue({ id: 5, gameId: 1, userId: 2 });
+      unmarkPlayerReady.mockResolvedValue(true);
+
+      // Act
+      const result = await setPlayerUnready(1, otherUser);
+
+      // Assert
+      expect(unmarkPlayerReady).toHaveBeenCalledWith(1, 2);
+      expect(markPlayerReady).not.toHaveBeenCalled();
+      expect(result).toEqual({ success: true, data: { message: "Player not ready" } });
+    });
+
+    test("retorna 404 cuando el juego no existe", async () => {
+      // Arrange
+      findGameById.mockResolvedValue(null);
+
+      // Act
+      const result = await setPlayerUnready(99, otherUser);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(404);
+      expect(unmarkPlayerReady).not.toHaveBeenCalled();
+    });
+
+    test("retorna 404 cuando el usuario no esta en el juego", async () => {
+      // Arrange
+      findGameById.mockResolvedValue({ id: 1, status: "waiting" });
+      findParticipation.mockResolvedValue(null);
+
+      // Act
+      const result = await setPlayerUnready(1, otherUser);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.statusCode).toBe(404);
+      expect(unmarkPlayerReady).not.toHaveBeenCalled();
+    });
+  });
+
   describe("startGame", () => {
     test("inicia el juego cuando el creador, waiting, >=2 jugadores y todos listos", async () => {
       // Arrange
@@ -438,8 +490,11 @@ describe("game-session.service", () => {
       });
     });
 
-    test("si queda 1 solo jugador, ese gana y la partida termina", async () => {
-      // Arrange: partida repartida con 2 jugadores; se va el jugador 2
+    test("si queda 1 solo jugador tras un abandono, la partida termina SIN ganador (H31)", async () => {
+      // Arrange: partida repartida con 2 jugadores; se va el jugador 2.
+      // H31 revisado: un abandono no es una victoria — no se registra score
+      // (antes se creaba una fila de victoria con 0 pts que contaminaba el
+      // leaderboard con victorias fantasma).
       findGameById.mockResolvedValue({ id: 1, status: "active" });
       findParticipation.mockResolvedValue({ id: 5, gameId: 1, userId: 2 });
       removePlayerFromGame.mockResolvedValue(true);
@@ -451,19 +506,18 @@ describe("game-session.service", () => {
         },
         currentIndex: 0,
       });
-      finishGameWithWinner.mockResolvedValue({ gameOver: true, winnerId: 1, total: 7 });
+      finishGameNoWinner.mockResolvedValue({ gameOver: true, winnerId: null });
 
       // Act
       const result = await leaveGame(1, otherUser);
 
-      // Assert: el ultimo jugador (1) gana
-      expect(finishGameWithWinner).toHaveBeenCalledWith(1, expect.any(Object), 1);
+      // Assert: la partida termina sin ganador y NO se crea score.
+      expect(finishGameNoWinner).toHaveBeenCalledWith(1, expect.any(Object));
+      expect(finishGameWithWinner).not.toHaveBeenCalled();
       expect(result.success).toBe(true);
       expect(result.data).toEqual({
         message: "User left the game successfully",
         game_over: true,
-        winner: 1,
-        score: 7,
       });
     });
 
@@ -501,8 +555,79 @@ describe("game-session.service", () => {
 
       // Assert
       expect(updateGameById).toHaveBeenCalledWith(1, { status: "finished" });
+      // H14: la sala murio; su memoria (estado + leavers) se purga.
+      expect(expireFinishedState).toHaveBeenCalledWith(1);
       expect(result.success).toBe(true);
       expect(result.data).toMatchObject({ message: "User left the game successfully", game_over: true });
+    });
+
+    test("H34: si el CREADOR abandona una sala waiting con jugadores restantes, la creacion se transfiere", async () => {
+      // Arrange: alice (1) crea la sala, bob (2) y carol (3) ya estan dentro;
+      // alice se va y la sala sigue con 2 jugadores (no se finaliza).
+      findGameById.mockResolvedValue({ id: 1, status: "waiting", creatorId: 1 });
+      findParticipation.mockResolvedValue({ id: 5, gameId: 1, userId: 1 });
+      removePlayerFromGame.mockResolvedValue(true);
+      getState.mockReturnValue(null);
+      countPlayersInGame.mockResolvedValue(2);
+      // findPlayersByGame ordena por joinedAt ASC: bob (joinedAt mas antiguo)
+      // es el nuevo creador.
+      findPlayersByGame.mockResolvedValue([
+        { id: 6, gameId: 1, userId: 2, joinedAt: "2026-08-01T10:00:00Z" },
+        { id: 7, gameId: 1, userId: 3, joinedAt: "2026-08-01T10:05:00Z" },
+      ]);
+
+      // Act
+      const result = await leaveGame(1, creator);
+
+      // Assert: el creatorId pasa al jugador que lleva mas tiempo (bob).
+      expect(findPlayersByGame).toHaveBeenCalledWith(1);
+      expect(updateGameById).toHaveBeenCalledWith(1, { creatorId: 2 });
+      expect(result).toEqual({
+        success: true,
+        data: { message: "User left the game successfully" },
+      });
+    });
+
+    test("H34: cuando el que abandona NO es el creador, no se transfiere la creacion", async () => {
+      // Arrange: bob (2) abandona la sala waiting creada por alice (1).
+      findGameById.mockResolvedValue({ id: 1, status: "waiting", creatorId: 1 });
+      findParticipation.mockResolvedValue({ id: 5, gameId: 1, userId: 2 });
+      removePlayerFromGame.mockResolvedValue(true);
+      getState.mockReturnValue(null);
+      countPlayersInGame.mockResolvedValue(2);
+
+      // Act
+      const result = await leaveGame(1, otherUser);
+
+      // Assert: no se consulta ni transfiere el creador.
+      expect(findPlayersByGame).not.toHaveBeenCalled();
+      expect(updateGameById).not.toHaveBeenCalled();
+      // H14: la sala sigue viva (2 jugadores), no se purga su memoria.
+      expect(expireFinishedState).not.toHaveBeenCalled();
+      expect(result.success).toBe(true);
+    });
+
+    test("H34: en una partida activa/repartida no se transfiere la creacion", async () => {
+      // Arrange: alice abandona una partida ACTIVE (estado en memoria), no una sala.
+      findGameById.mockResolvedValue({ id: 1, status: "active", creatorId: 1 });
+      findParticipation.mockResolvedValue({ id: 5, gameId: 1, userId: 1 });
+      removePlayerFromGame.mockResolvedValue(true);
+      getState.mockReturnValue({
+        playersOrder: [1, 2, 3],
+        hands: {
+          1: [{ color: "red", value: "5" }],
+          2: [{ color: "blue", value: "7" }],
+          3: [{ color: "green", value: "3" }],
+        },
+        currentIndex: 0,
+      });
+
+      // Act
+      const result = await leaveGame(1, creator);
+
+      // Assert: la transferencia es exclusiva de salas waiting.
+      expect(findPlayersByGame).not.toHaveBeenCalled();
+      expect(result.success).toBe(true);
     });
 
     test("retorna 404 cuando el juego no existe", async () => {
@@ -556,6 +681,39 @@ describe("game-session.service", () => {
       // Assert
       expect(updateGameById).toHaveBeenCalledWith(1, { status: "finished" });
       expect(result).toEqual({ success: true, data: { message: "Game ended successfully" } });
+    });
+
+    test("H14: endGame marca el estado en memoria como finished (para que el TTL lo purgue)", async () => {
+      // Arrange: partida repartida en memoria que el creador finaliza
+      findGameById.mockResolvedValue({ id: 1, status: "active", creatorId: 1 });
+      updateGameById.mockResolvedValue({ id: 1, status: "finished" });
+      getState.mockReturnValue({
+        playersOrder: [1, 2],
+        hands: { 1: [], 2: [{ color: "red", value: "5" }] },
+        currentIndex: 0,
+      });
+
+      // Act
+      const result = await endGame(1, creator);
+
+      // Assert: el estado queda marcado finished (el TTL de H14 lo purgara)
+      expect(result.success).toBe(true);
+      const saved = saveState.mock.calls[0][1];
+      expect(saved.status).toBe("finished");
+    });
+
+    test("H14: endGame sin estado en memoria no toca el repositorio de estado", async () => {
+      // Arrange: sala sin repartir (getState null)
+      findGameById.mockResolvedValue({ id: 1, status: "active", creatorId: 1 });
+      updateGameById.mockResolvedValue({ id: 1, status: "finished" });
+      getState.mockReturnValue(null);
+
+      // Act
+      const result = await endGame(1, creator);
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(saveState).not.toHaveBeenCalled();
     });
 
     test("retorna 403 cuando el caller no es el creador", async () => {

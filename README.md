@@ -8,7 +8,7 @@
 
 
 
-[![Tests](https://img.shields.io/badge/tests-475%20%7C%2035%20suites-blue)](package.json)
+[![Tests](https://img.shields.io/badge/tests-622%20%7C%2045%20suites-blue)](package.json)
 [![Coverage](https://img.shields.io/badge/coverage->80%25-brightgreen)](sonar-project.properties)
 [![Jest Tests](https://img.shields.io/badge/testing-Jest-C21325?logo=jest&logoColor=white)](package.json)
 [![HTTP Testing](https://img.shields.io/badge/HTTP_Tests-Supertest-28A745)](package.json)
@@ -625,7 +625,7 @@ salida sean iguales, el test sigue en verde.
 | Velocidad | Muy rapido (sin TCP) | Mas lento (handshake TCP real) |
 | Puertos | No ocupa puertos | Riesgo de colisiones entre suites |
 
-**¿Por que Supertest y no Axios?** Con 35 suites de test, si cada una tuviera que
+**¿Por que Supertest y no Axios?** Con 44 suites de test, si cada una tuviera que
 hacer `app.listen()` y `server.close()`, tendriamos conflictos de puertos, setup
 extra y tests mas lentos. Supertest es la herramienta estandar para testear
 servidores Express. Axios es un cliente HTTP de proposito general — ideal para
@@ -635,8 +635,8 @@ frontends o llamadas entre backends, no para testear el propio servidor.
 
 ```bash
 npm test -- --coverage
-# 475 tests en 35 suites
-# Coverage: 98.16% statements
+# 622 tests en 45 suites
+# Coverage: 97.7% statements / 98.15% lines / 88.33% branches
 ```
 
 Jest genera `coverage/lcov.info`, consumido por **SonarCloud** en el pipeline de CI.
@@ -825,7 +825,7 @@ npm run dev
 |---|---|
 | `npm run dev` | Servidor con nodemon + seed automatico |
 | `npm start` | Servidor en produccion |
-| `npm test` | 475 tests (35 suites) |
+| `npm test` | 622 tests (45 suites) |
 | `npm test -- --coverage` | Tests + reporte de cobertura |
 | `npx jest test/unit` | Solo tests unitarios |
 | `npx jest test/integration` | Solo tests de integracion |

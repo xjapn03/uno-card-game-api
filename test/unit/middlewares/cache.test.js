@@ -167,4 +167,33 @@ describe("cache (createCache)", () => {
     expect(cache.get("b")).toBeUndefined();
     expect(cache.stats().size).toBe(0);
   });
+
+  test("invalidatePrefix elimina SOLO las claves que contienen el prefijo (H3)", () => {
+    // Arrange: claves reales de la app: "GET:/api/stats/leaderboard#Authorization=..."
+    const cache = createCache({ max: 10, maxAge: 60000 });
+    cache.set("GET:/api/stats/leaderboard#Authorization=Bearer a", { rows: [1] });
+    cache.set("GET:/api/stats/leaderboard#Authorization=Bearer b", { rows: [2] });
+    cache.set("GET:/api/scores", { rows: [3] });
+
+    // Act: invalida solo el leaderboard (todas las variantes de usuario)
+    cache.invalidatePrefix("/api/stats/leaderboard");
+
+    // Assert
+    expect(cache.count()).toBe(1);
+    expect(cache.get("GET:/api/stats/leaderboard#Authorization=Bearer a")).toBeUndefined();
+    expect(cache.get("GET:/api/stats/leaderboard#Authorization=Bearer b")).toBeUndefined();
+    expect(cache.get("GET:/api/scores")).toEqual({ rows: [3] }); // intacta
+  });
+
+  test("invalidatePrefix con un prefijo sin coincidencias no borra nada", () => {
+    // Arrange
+    const cache = createCache({ max: 10, maxAge: 60000 });
+    cache.set("GET:/api/players", { rows: [1] });
+
+    // Act
+    cache.invalidatePrefix("/api/no-existe");
+
+    // Assert
+    expect(cache.count()).toBe(1);
+  });
 });

@@ -11,14 +11,14 @@
 # ============================================================================
 
 # ---------- Etapa build: instala dependencias de produccion ----------
-FROM node:20-alpine AS build
+FROM node:20.20.2-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 # --omit=dev: no instala devDependencies (jest, supertest, nodemon, ...).
 RUN npm ci --omit=dev && npm cache clean --force
 
 # ---------- Etapa runtime: solo lo necesario para correr ----------
-FROM node:20-alpine
+FROM node:20.20.2-alpine
 
 # Default de produccion; docker-compose lo sobrescribe para desarrollo/seed.
 ENV NODE_ENV=production \
@@ -36,6 +36,9 @@ COPY --chown=appuser:appgroup package*.json ./
 COPY --chown=appuser:appgroup src ./src
 # El seed en runtime lee docs/seed.sql (src/config/seed.js).
 COPY --chown=appuser:appgroup docs/seed.sql ./docs/seed.sql
+# Migraciones SQL + runner (produccion aplica migraciones, no sync).
+COPY --chown=appuser:appgroup migrations ./migrations
+COPY --chown=appuser:appgroup scripts ./scripts
 
 # Healthcheck: usa el fetch global de Node (sin wget/curl extra).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
