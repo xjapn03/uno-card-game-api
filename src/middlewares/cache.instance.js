@@ -24,3 +24,13 @@ export const cacheMiddleware = memoize({
   ...cacheConfig,
   enabled: env.nodeEnv !== "test",
 });
+
+/**
+ * H2: invalida SOLO las claves del leaderboard (la unica ruta cacheada).
+ * Se llama desde el flujo de fin de partida (game-status.service): el score se
+ * crea por SOCKET (no por HTTP), asi que el middleware invalidateOnWrite no lo
+ * cubre; sin esta llamada el leaderboard quedaria stale hasta el maxAge.
+ */
+export const invalidateLeaderboard = () =>
+  cacheMiddleware.invalidatePrefix("/api/stats/leaderboard");
+

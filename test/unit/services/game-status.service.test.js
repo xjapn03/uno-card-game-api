@@ -14,11 +14,15 @@ jest.unstable_mockModule("../../../src/repositories/score.repository.js", () => 
 jest.unstable_mockModule("../../../src/repositories/game-state.repository.js", () => ({
   saveState: jest.fn(),
 }));
+jest.unstable_mockModule("../../../src/middlewares/cache.instance.js", () => ({
+  invalidateLeaderboard: jest.fn(),
+}));
 
 const { updateGameById } = await import("../../../src/repositories/game.repository.js");
 const { findPlayerByUserId } = await import("../../../src/repositories/player.repository.js");
 const { createScore } = await import("../../../src/repositories/score.repository.js");
 const { saveState } = await import("../../../src/repositories/game-state.repository.js");
+const { invalidateLeaderboard } = await import("../../../src/middlewares/cache.instance.js");
 const {
   findWinner,
   cardScore,
@@ -152,6 +156,8 @@ describe("game-status.service", () => {
       expect(updateGameById).toHaveBeenCalledWith(1, { status: "finished" });
       expect(findPlayerByUserId).toHaveBeenCalledWith(1);
       expect(createScore).toHaveBeenCalledWith({ playerId: 10, gameId: 1, score: 53 });
+      // H2: al persistirse el score, el leaderboard cacheado se invalida.
+      expect(invalidateLeaderboard).toHaveBeenCalledTimes(1);
       const saved = saveState.mock.calls[0][1];
       expect(saved.status).toBe("finished");
       expect(saved.winnerId).toBe(1);
@@ -214,6 +220,8 @@ describe("game-status.service", () => {
 
       // Assert
       expect(result).toEqual({ gameOver: true, winnerId: 1, total: 0 });
+      // H2: el score NO se persistio (duplicado), la cache ya estaba fresca.
+      expect(invalidateLeaderboard).not.toHaveBeenCalled();
       const saved = saveState.mock.calls[0][1];
       expect(saved.status).toBe("finished");
     });

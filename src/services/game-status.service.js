@@ -12,6 +12,7 @@ import { updateGameById } from "../repositories/game.repository.js";
 import { findPlayerByUserId } from "../repositories/player.repository.js";
 import { createScore } from "../repositories/score.repository.js";
 import { saveState } from "../repositories/game-state.repository.js";
+import { invalidateLeaderboard } from "../middlewares/cache.instance.js";
 
 /**
  * GENERADOR (Req. 7): recorre los jugadores en orden de turno y "entrega"
@@ -82,6 +83,9 @@ export const finishGameWithWinner = async (gameId, state, winnerId) => {
   if (player) {
     try {
       await createScore({ playerId: player.id, gameId: Number(gameId), score: total });
+      // H2: el score del fin de partida se creo (por socket, no por HTTP);
+      // el leaderboard cacheado debe invalidarse para no quedar stale.
+      invalidateLeaderboard();
     } catch (error) {
       // H30: la constraint unica (gameId, playerId) garantiza UNA victoria por
       // partida; un duplicado indica que el score ya se persistio (idempotente).

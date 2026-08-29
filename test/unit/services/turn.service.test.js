@@ -26,12 +26,17 @@ jest.unstable_mockModule("../../../src/repositories/player.repository.js", () =>
 jest.unstable_mockModule("../../../src/repositories/score.repository.js", () => ({
   createScore: jest.fn(),
 }));
+// H2: game-status.service importa la invalidacion del leaderboard cacheado.
+jest.unstable_mockModule("../../../src/middlewares/cache.instance.js", () => ({
+  invalidateLeaderboard: jest.fn(),
+}));
 
 const { getState, saveState } =
   await import("../../../src/repositories/game-state.repository.js");
 const { updateGameById } = await import("../../../src/repositories/game.repository.js");
 const { findPlayerByUserId } = await import("../../../src/repositories/player.repository.js");
 const { createScore } = await import("../../../src/repositories/score.repository.js");
+const { invalidateLeaderboard } = await import("../../../src/middlewares/cache.instance.js");
 const {
   playCard,
   drawCard,
