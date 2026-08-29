@@ -197,27 +197,19 @@ export const leaveGame = async (gameId, user) => {
         recordLeaver(gameId, user.userId);
 
         // Partida ya repartida (estado en memoria): se quita al jugador del
-        // estado. Si quedan menos de 2, el ultimo que quedo GANA y la partida
-        // termina (o termina sin ganador si no quedo nadie).
+        // estado. Si quedan menos de 2, la partida termina SIN ganador (H31
+        // revisado: un abandono no es una victoria — no hay manos rivales).
         const state = getState(gameId);
         if (state) {
           const nextState = removePlayerFromState(state, user.userId);
           saveState(gameId, nextState);
 
           if (nextState.playersOrder.length < 2) {
-            if (nextState.playersOrder.length === 1) {
-              const { winnerId, total } = await finishGameWithWinner(
-                gameId,
-                nextState,
-                nextState.playersOrder[0]
-              );
-              return ok({
-                message: "User left the game successfully",
-                game_over: true,
-                winner: winnerId,
-                score: total,
-              });
-            }
+            // H31 (revisado): con 1 jugador restante se usaba
+            // finishGameWithWinner -> registraba una victoria con score 0,
+            // contaminando el leaderboard con victorias fantasma (empujaba
+            // perdedores reales fuera del top 10 por el LIMIT). Misma
+            // semantica que 0 jugadores: la partida termina sin ganador.
             await finishGameNoWinner(gameId, nextState);
             return ok({ message: "User left the game successfully", game_over: true });
           }

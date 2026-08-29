@@ -490,8 +490,11 @@ describe("game-session.service", () => {
       });
     });
 
-    test("si queda 1 solo jugador, ese gana y la partida termina", async () => {
-      // Arrange: partida repartida con 2 jugadores; se va el jugador 2
+    test("si queda 1 solo jugador tras un abandono, la partida termina SIN ganador (H31)", async () => {
+      // Arrange: partida repartida con 2 jugadores; se va el jugador 2.
+      // H31 revisado: un abandono no es una victoria — no se registra score
+      // (antes se creaba una fila de victoria con 0 pts que contaminaba el
+      // leaderboard con victorias fantasma).
       findGameById.mockResolvedValue({ id: 1, status: "active" });
       findParticipation.mockResolvedValue({ id: 5, gameId: 1, userId: 2 });
       removePlayerFromGame.mockResolvedValue(true);
@@ -503,19 +506,18 @@ describe("game-session.service", () => {
         },
         currentIndex: 0,
       });
-      finishGameWithWinner.mockResolvedValue({ gameOver: true, winnerId: 1, total: 7 });
+      finishGameNoWinner.mockResolvedValue({ gameOver: true, winnerId: null });
 
       // Act
       const result = await leaveGame(1, otherUser);
 
-      // Assert: el ultimo jugador (1) gana
-      expect(finishGameWithWinner).toHaveBeenCalledWith(1, expect.any(Object), 1);
+      // Assert: la partida termina sin ganador y NO se crea score.
+      expect(finishGameNoWinner).toHaveBeenCalledWith(1, expect.any(Object));
+      expect(finishGameWithWinner).not.toHaveBeenCalled();
       expect(result.success).toBe(true);
       expect(result.data).toEqual({
         message: "User left the game successfully",
         game_over: true,
-        winner: 1,
-        score: 7,
       });
     });
 
