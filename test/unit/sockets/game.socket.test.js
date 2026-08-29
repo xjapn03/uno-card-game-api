@@ -25,6 +25,13 @@ jest.unstable_mockModule("../../../src/repositories/game-state.repository.js", (
 jest.unstable_mockModule("../../../src/repositories/user.repository.js", () => ({
   findUserById: jest.fn(),
 }));
+// H16: el join verifica que el usuario participa en la partida.
+jest.unstable_mockModule("../../../src/repositories/game.repository.js", () => ({
+  findGameById: jest.fn(),
+}));
+jest.unstable_mockModule("../../../src/repositories/game-player.repository.js", () => ({
+  findParticipation: jest.fn(),
+}));
 
 const { dealCardsForGame } = await import("../../../src/services/deck.service.js");
 const { playCard, drawCard } = await import("../../../src/services/turn.service.js");
@@ -32,6 +39,8 @@ const { sayUno, challengeUno } = await import("../../../src/services/uno-call.se
 const { leaveGame } = await import("../../../src/services/game-session.service.js");
 const { getState } = await import("../../../src/repositories/game-state.repository.js");
 const { findUserById } = await import("../../../src/repositories/user.repository.js");
+const { findGameById } = await import("../../../src/repositories/game.repository.js");
+const { findParticipation } = await import("../../../src/repositories/game-player.repository.js");
 const { registerGameSocketHandlers } = await import("../../../src/sockets/game.socket.js");
 
 // Crea un io falso: captura el handler de "connection" y simula las salas
@@ -85,20 +94,59 @@ const setupEnrichedState = ({ deckLength = 3, aliceCards = 2, bobCards = 1, curr
 describe("game.socket (Req. 12 - eventos y broadcast)", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    // Defaults de H16: el juego existe y el usuario 1 participa en el 2.
+    findGameById.mockResolvedValue({ id: 2, status: "active" });
+    findParticipation.mockResolvedValue({ userId: 1, gameId: 2 });
   });
 
-  test("join: une al socket a la sala del juego y emite 'joined'", () => {
+  test("join: une al socket a la sala del juego y emite 'joined'", async () => {
     // Arrange
     const { connectionHandler, makeSocket } = buildHarness();
     const alice = makeSocket("s1", { userId: 1, username: "alice" });
     connectionHandler(alice);
 
     // Act
-    alice.handlers.join(2);
+    await alice.handlers.join(2);
 
     // Assert
     expect(alice.join).toHaveBeenCalledWith("game:2");
     expect(alice.emit).toHaveBeenCalledWith("joined", { game_id: 2, user: "alice" });
+  });
+
+  test("join: rechaza a un usuario que no participa en la partida (H16)", async () => {
+    // Arrange: mallory (userId 99) intenta espiar la sala del juego 2.
+    const { connectionHandler, makeSocket } = buildHarness();
+    const mallory = makeSocket("s9", { userId: 99, username: "mallory" });
+    connectionHandler(mallory);
+    findParticipation.mockResolvedValue(null);
+
+    // Act
+    await mallory.handlers.join(2);
+
+    // Assert: no se une a la sala y recibe un error 403.
+    expect(mallory.join).not.toHaveBeenCalled();
+    expect(mallory.emit).toHaveBeenCalledWith("error", {
+      statusCode: 403,
+      errors: ["No participas en esta partida."],
+    });
+  });
+
+  test("join: retorna 404 cuando el juego no existe (H16)", async () => {
+    // Arrange
+    const { connectionHandler, makeSocket } = buildHarness();
+    const alice = makeSocket("s1", { userId: 1, username: "alice" });
+    connectionHandler(alice);
+    findGameById.mockResolvedValue(null);
+
+    // Act
+    await alice.handlers.join(99);
+
+    // Assert
+    expect(alice.join).not.toHaveBeenCalled();
+    expect(alice.emit).toHaveBeenCalledWith("error", {
+      statusCode: 404,
+      errors: ["Juego no encontrado."],
+    });
   });
 
   test("play-card: delega en playCard y emite 'card-played' enriquecido a la sala", async () => {
@@ -422,6 +470,9 @@ describe("game.socket · desconexion (H15)", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.useFakeTimers();
+    // Defaults de H16: el juego existe y el usuario 1 participa en el 2.
+    findGameById.mockResolvedValue({ id: 2, status: "active" });
+    findParticipation.mockResolvedValue({ userId: 1, gameId: 2 });
   });
 
   afterEach(() => {
@@ -435,7 +486,7 @@ describe("game.socket · desconexion (H15)", () => {
     const bob = makeSocket("s2", { userId: 2, username: "bob" });
     connectionHandler(alice);
     connectionHandler(bob);
-    alice.handlers.join(2);
+    await alice.handlers.join(2);
     leaveGame.mockResolvedValue({ success: true, data: { message: "User left the game successfully" } });
     setupEnrichedState();
 
@@ -456,7 +507,7 @@ describe("game.socket · desconexion (H15)", () => {
     const { connectionHandler, makeSocket } = buildHarness();
     const alice = makeSocket("s1", { userId: 1, username: "alice" });
     connectionHandler(alice);
-    alice.handlers.join(2);
+    await alice.handlers.join(2);
 
     // Act: alice se desconecta y reconecta (socket nuevo) antes de la gracia.
     await alice.handlers.disconnect();
@@ -475,7 +526,7 @@ describe("game.socket · desconexion (H15)", () => {
     const aliceTab2 = makeSocket("s2", { userId: 1, username: "alice" });
     connectionHandler(aliceTab1);
     connectionHandler(aliceTab2);
-    aliceTab1.handlers.join(2);
+    await aliceTab1.handlers.join(2);
 
     // Act
     await aliceTab1.handlers.disconnect();

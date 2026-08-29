@@ -4,6 +4,8 @@ import { sayUno, challengeUno } from "../services/uno-call.service.js";
 import { leaveGame } from "../services/game-session.service.js";
 import { getState } from "../repositories/game-state.repository.js";
 import { findUserById } from "../repositories/user.repository.js";
+import { findGameById } from "../repositories/game.repository.js";
+import { findParticipation } from "../repositories/game-player.repository.js";
 
 // Capa de sockets (Req. 12): traduce eventos WebSocket a llamadas a los
 // services ya construidos (DIP, mismo principio que un controller HTTP).
@@ -141,8 +143,22 @@ export const registerGameSocketHandlers = (io) => {
     }
 
     // Unirse a la sala del juego (para recibir broadcasts de esa partida).
+    // H16: SOLO los participantes de la partida pueden suscribirse a su sala;
+    // un usuario autenticado pero ajeno no debe espiar los broadcasts.
     // Se registran las salas para poder auto-abandonarlas en "disconnect" (H15).
-    socket.on("join", (gameId) => {
+    socket.on("join", async (gameId) => {
+      const game = await findGameById(gameId);
+      if (!game) {
+        return socket.emit("error", { statusCode: 404, errors: ["Juego no encontrado."] });
+      }
+      const participation = await findParticipation(userId, gameId);
+      if (!participation) {
+        return socket.emit("error", {
+          statusCode: 403,
+          errors: ["No participas en esta partida."],
+        });
+      }
+
       socket.data.joinedGames ??= new Set();
       socket.data.joinedGames.add(String(gameId));
       socket.join(`game:${gameId}`);
