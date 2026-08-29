@@ -32,6 +32,9 @@ jest.unstable_mockModule("../../../src/repositories/game.repository.js", () => (
 jest.unstable_mockModule("../../../src/repositories/game-player.repository.js", () => ({
   findParticipation: jest.fn(),
 }));
+jest.unstable_mockModule("../../../src/config/logger.js", () => ({
+  logger: { warn: jest.fn(), info: jest.fn(), error: jest.fn() },
+}));
 
 const { dealCardsForGame } = await import("../../../src/services/deck.service.js");
 const { playCard, drawCard } = await import("../../../src/services/turn.service.js");
@@ -41,6 +44,7 @@ const { getState } = await import("../../../src/repositories/game-state.reposito
 const { findUserById } = await import("../../../src/repositories/user.repository.js");
 const { findGameById } = await import("../../../src/repositories/game.repository.js");
 const { findParticipation } = await import("../../../src/repositories/game-player.repository.js");
+const { logger } = await import("../../../src/config/logger.js");
 const { registerGameSocketHandlers } = await import("../../../src/sockets/game.socket.js");
 
 // Crea un io falso: captura el handler de "connection" y simula las salas
@@ -141,6 +145,11 @@ describe("game.socket (Req. 12 - eventos y broadcast)", () => {
       statusCode: 403,
       errors: ["No participas en esta partida."],
     });
+    // Observabilidad: el rechazo queda en el log con su motivo.
+    expect(logger.warn).toHaveBeenCalledWith(
+      "socket event rejected",
+      expect.objectContaining({ event: "join", gameId: 2, statusCode: 403 })
+    );
   });
 
   test("join: retorna 404 cuando el juego no existe (H16)", async () => {
@@ -159,6 +168,10 @@ describe("game.socket (Req. 12 - eventos y broadcast)", () => {
       statusCode: 404,
       errors: ["Juego no encontrado."],
     });
+    expect(logger.warn).toHaveBeenCalledWith(
+      "socket event rejected",
+      expect.objectContaining({ event: "join", gameId: 99, statusCode: 404 })
+    );
   });
 
   test("play-card: delega en playCard y emite 'card-played' enriquecido a la sala", async () => {
@@ -264,6 +277,10 @@ describe("game.socket (Req. 12 - eventos y broadcast)", () => {
 
     // Assert
     expect(alice.emit).toHaveBeenCalledWith("error", { statusCode: 400, errors: ["No es tu turno."] });
+    expect(logger.warn).toHaveBeenCalledWith(
+      "socket event rejected",
+      expect.objectContaining({ event: "play-card", gameId: 2, statusCode: 400 })
+    );
   });
 
   test("play-card con ACK: confirma el exito por callback (H37)", async () => {
@@ -297,6 +314,11 @@ describe("game.socket (Req. 12 - eventos y broadcast)", () => {
     // Assert: sin doble entrega — el ACK trae el detalle, no hay evento error.
     expect(ack).toHaveBeenCalledWith({ success: false, statusCode: 400, errors: ["No es tu turno."] });
     expect(alice.emit).not.toHaveBeenCalledWith("error", expect.anything());
+    // El rechazo igual queda en el log (aunque el cliente lo reciba por ACK).
+    expect(logger.warn).toHaveBeenCalledWith(
+      "socket event rejected",
+      expect.objectContaining({ event: "play-card", statusCode: 400 })
+    );
   });
 
   test("draw-card: emite 'card-drawn' enriquecido a la sala", async () => {
@@ -335,6 +357,10 @@ describe("game.socket (Req. 12 - eventos y broadcast)", () => {
     // Assert: sin doble entrega — el ACK trae el detalle, no hay evento error.
     expect(ack).toHaveBeenCalledWith({ success: false, statusCode: 409, errors: ["Debes jugar una carta."] });
     expect(alice.emit).not.toHaveBeenCalledWith("error", expect.anything());
+    expect(logger.warn).toHaveBeenCalledWith(
+      "socket event rejected",
+      expect.objectContaining({ event: "draw-card", statusCode: 409 })
+    );
   });
 
   test("uno-challenged: emite 'uno-challenged' enriquecido con el conteo del desafiado", async () => {
@@ -426,6 +452,10 @@ describe("game.socket (Req. 12 - eventos y broadcast)", () => {
 
     // Assert: solo al emisor, sin broadcast
     expect(alice.emit).toHaveBeenCalledWith("error", { statusCode: 404, errors: ["El usuario no esta en el juego."] });
+    expect(logger.warn).toHaveBeenCalledWith(
+      "socket event rejected",
+      expect.objectContaining({ event: "leave", gameId: 2, statusCode: 404 })
+    );
   });
 
   test("leave: con ACK, confirma el resultado por callback y NO emite 'error' (H33)", async () => {
@@ -609,6 +639,23 @@ describe("game.socket (Req. 12 - eventos y broadcast)", () => {
     expect(alice.emit).toHaveBeenCalledWith("error", { statusCode: 400, errors: ["Solo puedes decir UNO con 1 carta."] });
     expect(alice.emit).toHaveBeenCalledWith("error", { statusCode: 400, errors: ["El jugador ya dijo UNO."] });
     expect(alice.emit).toHaveBeenCalledWith("error", { statusCode: 409, errors: ["Juego no activo."] });
+    // Y todos quedan registrados en el log (evento + motivo).
+    expect(logger.warn).toHaveBeenCalledWith(
+      "socket event rejected",
+      expect.objectContaining({ event: "draw-card", statusCode: 409 })
+    );
+    expect(logger.warn).toHaveBeenCalledWith(
+      "socket event rejected",
+      expect.objectContaining({ event: "say-uno", statusCode: 400 })
+    );
+    expect(logger.warn).toHaveBeenCalledWith(
+      "socket event rejected",
+      expect.objectContaining({ event: "challenge-uno", statusCode: 400 })
+    );
+    expect(logger.warn).toHaveBeenCalledWith(
+      "socket event rejected",
+      expect.objectContaining({ event: "deal", statusCode: 409 })
+    );
   });
 });
 

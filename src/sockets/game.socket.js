@@ -6,6 +6,7 @@ import { getState } from "../repositories/game-state.repository.js";
 import { findUserById } from "../repositories/user.repository.js";
 import { findGameById } from "../repositories/game.repository.js";
 import { findParticipation } from "../repositories/game-player.repository.js";
+import { logger } from "../config/logger.js";
 
 // Capa de sockets (Req. 12): traduce eventos WebSocket a llamadas a los
 // services ya construidos (DIP, mismo principio que un controller HTTP).
@@ -72,11 +73,30 @@ const notifyUser = (io, userId, event, payload) => {
 // Emite el evento de exito a la sala, o 'error' solo al socket emisor.
 // buildPayload puede ser async (withTurnInfo resuelve un username en la BD),
 // por eso se espera (await) antes de hacer el broadcast a la sala.
-const respond = async (socket, io, gameId, result, event, buildPayload) => {
+// `logEvent` es el nombre del evento ENTRANTE del cliente (p. ej. "say-uno"):
+// el broadcast se llama distinto ("uno-said") pero en el log interesa saber
+// que accion del jugador fue rechazada.
+const respond = async (socket, io, gameId, result, event, buildPayload, logEvent = event) => {
   if (result.success) {
     return notifyRoom(io, gameId, event, await buildPayload(result.data));
   }
+  logRejectedEvent(socket, logEvent, gameId, result);
   return socket.emit("error", { statusCode: result.statusCode, errors: result.errors });
+};
+
+// Observabilidad: los rechazos de eventos de mesa (fuera de turno, carta
+// invalida, etc.) NO pasan por morgan (son socket, no HTTP) y antes solo
+// viajaban al cliente afectado — nadie mas los veia. Quedan registrados como
+// warn con el evento, la partida, el usuario y el motivo para diagnosticar la
+// mesa sin depender del reporte manual del jugador.
+const logRejectedEvent = (socket, event, gameId, result) => {
+  logger.warn("socket event rejected", {
+    event,
+    gameId: gameId ?? null,
+    userId: socket.data.user?.userId ?? null,
+    statusCode: result.statusCode,
+    errors: result.errors,
+  });
 };
 
 // ============================================================================
@@ -157,10 +177,18 @@ export const registerGameSocketHandlers = (io) => {
     socket.on("join", async (gameId) => {
       const game = await findGameById(gameId);
       if (!game) {
+        logRejectedEvent(socket, "join", gameId, {
+          statusCode: 404,
+          errors: ["Juego no encontrado."],
+        });
         return socket.emit("error", { statusCode: 404, errors: ["Juego no encontrado."] });
       }
       const participation = await findParticipation(userId, gameId);
       if (!participation) {
+        logRejectedEvent(socket, "join", gameId, {
+          statusCode: 403,
+          errors: ["No participas en esta partida."],
+        });
         return socket.emit("error", {
           statusCode: 403,
           errors: ["No participas en esta partida."],
@@ -179,7 +207,7 @@ export const registerGameSocketHandlers = (io) => {
       const result = await dealCardsForGame(gameId, options || {});
       await respond(socket, io, gameId, result, "cards-dealt", async (data) =>
         withTurnInfo(gameId, userId, { ...data, user: username })
-      );
+      , "deal");
     });
 
     // Jugar una carta (Req. 2/6/7). `chosenColor` llega al jugar un comodin.
@@ -208,6 +236,7 @@ export const registerGameSocketHandlers = (io) => {
         }
         return notifyRoom(io, gameId, "card-played", payload);
       }
+      logRejectedEvent(socket, "play-card", gameId, result);
       // H37: con ACK el error viaja por el callback (evita doble notificacion);
       // sin ACK (clientes viejos / tests) sigue el evento "error".
       if (typeof ack === "function") {
@@ -239,6 +268,7 @@ export const registerGameSocketHandlers = (io) => {
         });
         return;
       }
+      logRejectedEvent(socket, "draw-card", gameId, result);
       if (typeof ack === "function") {
         return ack({ success: false, statusCode: result.statusCode, errors: result.errors });
       }
@@ -252,7 +282,7 @@ export const registerGameSocketHandlers = (io) => {
         user_id: userId,
         user: username,
         ...data,
-      }));
+      }), "say-uno");
     });
 
     // Desafiar UNO (Req. 5).
@@ -273,6 +303,7 @@ export const registerGameSocketHandlers = (io) => {
         });
         return notifyRoom(io, gameId, "uno-challenged", payload);
       }
+      logRejectedEvent(socket, "challenge-uno", gameId, result);
       return socket.emit("error", { statusCode: result.statusCode, errors: result.errors });
     });
 
@@ -287,6 +318,9 @@ export const registerGameSocketHandlers = (io) => {
       cancelPendingLeave(userId, gameId);
       const result = await leaveGame(gameId, socket.data.user);
 
+      if (!result.success) {
+        logRejectedEvent(socket, "leave", gameId, result);
+      }
       if (typeof ack === "function") {
         ack({ success: result.success, statusCode: result.statusCode, errors: result.errors });
       }
