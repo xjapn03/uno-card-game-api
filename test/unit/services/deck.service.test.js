@@ -12,6 +12,7 @@ jest.unstable_mockModule("../../../src/repositories/game-player.repository.js", 
 }));
 
 jest.unstable_mockModule("../../../src/repositories/game-state.repository.js", () => ({
+  getState: jest.fn(),
   saveState: jest.fn(),
   // withGameLock: passthrough (la serializacion se prueba aparte).
   withGameLock: async (gameId, fn) => fn(),
@@ -19,7 +20,7 @@ jest.unstable_mockModule("../../../src/repositories/game-state.repository.js", (
 
 const { findGameById } = await import("../../../src/repositories/game.repository.js");
 const { findPlayersByGame } = await import("../../../src/repositories/game-player.repository.js");
-const { saveState } = await import("../../../src/repositories/game-state.repository.js");
+const { getState, saveState } = await import("../../../src/repositories/game-state.repository.js");
 
 const {
   buildStandardDeck,
@@ -30,7 +31,8 @@ const {
 
 describe("deck.service", () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    // resetAllMocks: limpia tambien los mockReturnValue (getState del guard H32).
+    jest.resetAllMocks();
   });
 
   describe("buildStandardDeck (funcion pura)", () => {
@@ -139,8 +141,8 @@ describe("deck.service", () => {
   });
 
   describe("dealCardsForGame (orquestacion con el Monad Either)", () => {
-    test("reparte mazos DIFERENTES en cada llamada (el mazo se baraja antes de repartir)", async () => {
-      // Arrange: mismo juego, mismos jugadores; el estado en memoria se reinicia
+    test("reparte mazos DIFERENTES en cada partida (el mazo se baraja antes de repartir)", async () => {
+      // Arrange: dos partidas distintas (H32 impide repartir dos veces la misma).
       findGameById.mockResolvedValue({ id: 1, status: "active", title: "UNO" });
       findPlayersByGame.mockResolvedValue([
         { userId: 1, joinedAt: "2026-01-01" },
@@ -150,11 +152,32 @@ describe("deck.service", () => {
       // Act
       await dealCardsForGame(1, { cardsPerPlayer: 7 });
       const firstHands = JSON.stringify(saveState.mock.calls[0][1].hands);
-      await dealCardsForGame(1, { cardsPerPlayer: 7 });
+      await dealCardsForGame(3, { cardsPerPlayer: 7 });
       const secondHands = JSON.stringify(saveState.mock.calls[1][1].hands);
 
       // Assert: con un mazo barajado (Fisher-Yates) las manos casi nunca coinciden.
       expect(secondHands).not.toBe(firstHands);
+    });
+
+    test("rechaza un segundo reparto de la misma partida (H32: no reiniciar en curso)", async () => {
+      // Arrange: la partida ya tiene estado repartido en memoria.
+      findGameById.mockResolvedValue({ id: 1, status: "active", title: "UNO" });
+      findPlayersByGame.mockResolvedValue([
+        { userId: 1, joinedAt: "2026-01-01" },
+        { userId: 2, joinedAt: "2026-01-02" },
+      ]);
+      getState.mockReturnValue({ game_id: 1, hands: { 1: [], 2: [] } });
+
+      // Act
+      const result = await dealCardsForGame(1);
+
+      // Assert: 409 y NO se toca el estado existente.
+      expect(result).toEqual({
+        success: false,
+        statusCode: 409,
+        errors: ["La partida ya fue repartida."],
+      });
+      expect(saveState).not.toHaveBeenCalled();
     });
 
     test("reparte y persiste el estado cuando el juego esta activo", async () => {

@@ -18,7 +18,7 @@
 
 import { findGameById } from "../repositories/game.repository.js";
 import { findPlayersByGame } from "../repositories/game-player.repository.js";
-import { saveState, withGameLock } from "../repositories/game-state.repository.js";
+import { getState, saveState, withGameLock } from "../repositories/game-state.repository.js";
 import { validateDealRequest } from "../validators/deal.validator.js";
 import { Either } from "../monads/either.monad.js";
 import { ok, fail, toContract } from "../monads/result.js";
@@ -148,6 +148,14 @@ export const dealCardsForGame = async (
         game.status === "active"
           ? ok(game)
           : fail(409, ["El juego no esta en estado active para repartir cartas."]),
+      async () => {
+        // paso 2.5 (H32): un segundo reparto reiniciaria una partida en curso
+        // (manos, turno e historial). Solo se reparte UNA vez por partida.
+        if (getState(gameId)) {
+          return fail(409, ["La partida ya fue repartida."]);
+        }
+        return ok(gameId);
+      },
     async () => {
       // paso 3: obtener jugadores y validar la FORMA del reparto.
       const participations = await findPlayersByGame(gameId);
