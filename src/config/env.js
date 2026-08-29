@@ -54,6 +54,38 @@ export const assertSecureProductionEnv = () => {
   }
 };
 
+// H60: validacion de entorno en el arranque (fail-fast ante typos). Un typo
+// en DB_HOST o DB_PORT falla AQUI con un mensaje claro, no minutos despues al
+// conectar a la BD o al escuchar en un puerto invalido. Se exporta para
+// testear con configs explicitas; en el arranque valida el snapshot real.
+export const validateEnv = (config = env) => {
+  const errors = [];
+
+  const port = Number(config.port);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    errors.push(`PORT debe ser un numero entre 1 y 65535 (recibido: ${config.port})`);
+  }
+
+  const dbPort = Number(config.db.port);
+  if (!Number.isInteger(dbPort) || dbPort < 1 || dbPort > 65535) {
+    errors.push(`DB_PORT debe ser un numero entre 1 y 65535 (recibido: ${config.db.port})`);
+  }
+
+  if (!config.db.host || config.db.host.trim() === "") {
+    errors.push("DB_HOST no puede estar vacio.");
+  }
+
+  if (!["true", "false"].includes(String(config.dbSeed).toLowerCase())) {
+    errors.push(`DB_SEED debe ser true o false (recibido: ${config.dbSeed})`);
+  }
+
+  if (errors.length > 0) {
+    throw new Error(`Configuracion de entorno invalida:\n- ${errors.join("\n- ")}`);
+  }
+};
+
 // Se ejecuta al importar: cualquier import de env aborta el arranque si el
 // entorno de produccion esta mal configurado.
 assertSecureProductionEnv();
+// H60: tambien falla rapido ante typos de configuracion (cualquier entorno).
+validateEnv();

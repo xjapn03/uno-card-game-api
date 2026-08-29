@@ -1,4 +1,4 @@
-import { parseCorsOrigins, assertSecureProductionEnv } from "../../../src/config/env.js";
+import { parseCorsOrigins, assertSecureProductionEnv, validateEnv, env } from "../../../src/config/env.js";
 
 // Pruebas del parseo de CORS_ORIGIN: permite una lista separada por comas
 // (p. ej. localhost + IP de red local) para probar desde mobile/dispositivos.
@@ -90,5 +90,34 @@ describe("assertSecureProductionEnv (H24)", () => {
 
     // Act / Assert
     expect(() => assertSecureProductionEnv()).not.toThrow();
+  });
+});
+
+// H60: validacion de entorno en el arranque (fail-fast ante typos).
+describe("validateEnv (H60)", () => {
+  test("no lanza con los defaults de desarrollo", () => {
+    // Act/Assert: PORT 3000, DB_PORT 5432, DB_HOST localhost, DB_SEED false.
+    expect(() => validateEnv()).not.toThrow();
+  });
+
+  test("lanza cuando PORT no es un numero valido", () => {
+    // Act/Assert: typo o fuera de rango.
+    expect(() => validateEnv({ ...env, port: "abc" })).toThrow(/PORT/);
+    expect(() => validateEnv({ ...env, port: "70000" })).toThrow(/PORT/);
+  });
+
+  test("lanza cuando DB_PORT no es un numero valido", () => {
+    // Act/Assert
+    expect(() => validateEnv({ ...env, db: { ...env.db, port: "no-numero" } })).toThrow(/DB_PORT/);
+  });
+
+  test("lanza cuando DB_HOST esta vacio", () => {
+    // Act/Assert: solo espacios es tan invalido como vacio.
+    expect(() => validateEnv({ ...env, db: { ...env.db, host: "  " } })).toThrow(/DB_HOST/);
+  });
+
+  test("lanza cuando DB_SEED no es true|false", () => {
+    // Act/Assert
+    expect(() => validateEnv({ ...env, dbSeed: "si" })).toThrow(/DB_SEED/);
   });
 });
