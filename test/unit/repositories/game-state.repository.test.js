@@ -1,3 +1,4 @@
+import { jest } from "@jest/globals";
 import {
   saveState,
   getState,
@@ -6,6 +7,7 @@ import {
   removePlayerFromState,
   recordLeaver,
   hasLeft,
+  expireFinishedState,
   withGameLock,
 } from "../../../src/repositories/game-state.repository.js";
 
@@ -178,6 +180,105 @@ describe("game-state.repository (estado en memoria)", () => {
 
       // Assert
       expect(next).toBe(state);
+    });
+  });
+
+  describe("expiracion de partidas terminadas (H14)", () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    test("saveState con status finished programa la purga tras el TTL", async () => {
+      // Arrange: estado de una partida que acaba de terminar
+      jest.useFakeTimers();
+      saveState(1, { status: "finished", hands: {}, deck: [], discardPile: [] });
+
+      // Act: dentro de la gracia el estado sigue disponible
+      expect(getState(1)).not.toBeNull();
+      await jest.advanceTimersByTimeAsync(10 * 60 * 1000);
+
+      // Assert: pasado el TTL, el estado se purga de memoria
+      expect(getState(1)).toBeNull();
+    });
+
+    test("el TTL tambien purga los leavers de la partida terminada", async () => {
+      // Arrange
+      jest.useFakeTimers();
+      recordLeaver(1, 2);
+      saveState(1, { status: "finished" });
+
+      // Act
+      await jest.advanceTimersByTimeAsync(10 * 60 * 1000);
+
+      // Assert: el leaver ya no bloquea (la partida no vive en memoria)
+      expect(hasLeft(1, 2)).toBe(false);
+    });
+
+    test("una partida en curso (no finished) NO se purga", async () => {
+      // Arrange
+      jest.useFakeTimers();
+      saveState(1, { status: "active", hands: { 1: [] } });
+
+      // Act: mucho despues del TTL de una partida terminada
+      await jest.advanceTimersByTimeAsync(30 * 60 * 1000);
+
+      // Assert
+      expect(getState(1)).toEqual({ status: "active", hands: { 1: [] } });
+    });
+
+    test("saveState finished no duplica timers: una re-grabacion no acorta el TTL", async () => {
+      // Arrange
+      jest.useFakeTimers();
+      saveState(1, { status: "finished" });
+      // La re-grabacion del mismo estado (p. ej. flujo idempotente) no crea
+      // un segundo timer que expire antes.
+      saveState(1, { status: "finished", winnerId: 1 });
+
+      // Act: pasan 10 min exactos (un solo TTL)
+      await jest.advanceTimersByTimeAsync(10 * 60 * 1000);
+
+      // Assert: se purgo exactamente una vez (sin doble expiracion visible)
+      expect(getState(1)).toBeNull();
+    });
+
+    test("expireFinishedState purga estado y leavers de inmediato", () => {
+      // Arrange
+      saveState(1, { status: "finished", hands: { 1: [] } });
+      recordLeaver(1, 2);
+
+      // Act
+      expireFinishedState(1);
+
+      // Assert
+      expect(getState(1)).toBeNull();
+      expect(hasLeft(1, 2)).toBe(false);
+    });
+
+    test("expireFinishedState no afecta a otras partidas", () => {
+      // Arrange
+      saveState(1, { status: "finished" });
+      saveState(2, { status: "active" });
+      recordLeaver(2, 3);
+
+      // Act
+      expireFinishedState(1);
+
+      // Assert
+      expect(getState(2)).toEqual({ status: "active" });
+      expect(hasLeft(2, 3)).toBe(true);
+    });
+
+    test("resetState cancela los timers pendientes (sin expiracion posterior)", async () => {
+      // Arrange
+      jest.useFakeTimers();
+      saveState(1, { status: "finished" });
+      resetState();
+
+      // Act: incluso pasado el TTL, no debe purgar nada (no hay timers vivos)
+      await jest.advanceTimersByTimeAsync(10 * 60 * 1000);
+
+      // Assert: sin errores; el estado ya fue limpiado por resetState
+      expect(getState(1)).toBeNull();
     });
   });
 

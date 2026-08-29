@@ -18,6 +18,7 @@ import {
   removePlayerFromState,
   recordLeaver,
   hasLeft,
+  expireFinishedState,
   withGameLock,
 } from "../repositories/game-state.repository.js";
 import {
@@ -220,6 +221,8 @@ export const leaveGame = async (gameId, user) => {
         const remaining = await countPlayersInGame(gameId);
         if (remaining < 2) {
           await updateGameById(gameId, { status: "finished" });
+          // H14: la sala murio; sus leavers no deben quedarse en memoria.
+          expireFinishedState(gameId);
           return ok({ message: "User left the game successfully", game_over: true });
         }
 
@@ -256,6 +259,10 @@ export const endGame = async (gameId, user) => {
         : fail(409, ["El juego no esta en progreso."]),
     async () => {
       await updateGameById(gameId, { status: "finished" });
+      // H14: si hay estado en memoria (partida repartida), se marca finished
+      // para que el TTL lo purgue; la BD queda como fuente de verdad.
+      const state = getState(gameId);
+      if (state) saveState(gameId, { ...state, status: "finished" });
       return ok({ message: "Game ended successfully" });
     }
   );
