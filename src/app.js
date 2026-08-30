@@ -8,6 +8,7 @@ import { logger } from "./config/logger.js";
 import { errorHandler } from "./middlewares/error.middleware.js";
 import { cacheMiddleware } from "./middlewares/cache.instance.js";
 import { invalidateOnWrite } from "./middlewares/cache-invalidate.js";
+import { trackingMiddleware } from "./middlewares/tracking.middleware.js";
 
 export const app = express();
 
@@ -42,6 +43,9 @@ app.use(
 );
 
 app.use(express.json());
+
+// D.8 Laboratorio: Middleware de tracking global
+app.use(trackingMiddleware);
 
 app.get("/health", (_req, res) => {
   res.status(200).json({ status: "ok", project: "UNO Capstone API" });

@@ -5,6 +5,7 @@ import { Score } from "./score.model.js";
 import { User } from "./user.model.js";
 import { BlacklistedToken } from "./blacklisted-token.model.js";
 import { GamePlayer } from "./game-player.model.js";
+import { Tracking } from "./tracking.model.js";
 import { logger } from "../config/logger.js";
 import { env } from "../config/env.js";
 
@@ -22,6 +23,7 @@ const DEFAULT_MODELS = [
   GamePlayer,
   Card,
   Score,
+  Tracking,
 ];
 
 // Sincroniza los modelos con la base de datos. Si se pasa una lista
@@ -37,4 +39,4 @@ export const syncModels = async (models = DEFAULT_MODELS) => {
   logger.info("Modelos sincronizados con la base de datos.");
 };
 
-export { Player, Game, Card, Score, User, BlacklistedToken, GamePlayer };
+export { Player, Game, Card, Score, User, BlacklistedToken, GamePlayer, Tracking };
