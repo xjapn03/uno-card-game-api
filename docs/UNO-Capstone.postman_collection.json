@@ -12,45 +12,103 @@
           "name": "Create Player",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Alice\",\n  \"age\": 28,\n  \"email\": \"alice@example.com\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/players", "host": ["{{baseUrl}}"], "path": ["api", "players"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/players",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "players"
+              ]
+            }
           }
         },
         {
           "name": "Get All Players",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/players", "host": ["{{baseUrl}}"], "path": ["api", "players"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/players",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "players"
+              ]
+            }
           }
         },
         {
           "name": "Get Player By Id",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/players/1", "host": ["{{baseUrl}}"], "path": ["api", "players", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/players/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "players",
+                "1"
+              ]
+            }
           }
         },
         {
           "name": "Update Player",
           "request": {
             "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Alice Updated\",\n  \"age\": 29,\n  \"email\": \"alice@example.com\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/players/1", "host": ["{{baseUrl}}"], "path": ["api", "players", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/players/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "players",
+                "1"
+              ]
+            }
           }
         },
         {
           "name": "Delete Player",
           "request": {
             "method": "DELETE",
-            "url": { "raw": "{{baseUrl}}/api/players/1", "host": ["{{baseUrl}}"], "path": ["api", "players", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/players/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "players",
+                "1"
+              ]
+            }
           }
         }
       ]
@@ -63,47 +121,106 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"title\": \"UNO\",\n  \"maxPlayers\": 4\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/games", "host": ["{{baseUrl}}"], "path": ["api", "games"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/games",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "games"
+              ]
+            }
           }
         },
         {
           "name": "Get All Games",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/games", "host": ["{{baseUrl}}"], "path": ["api", "games"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/games",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "games"
+              ]
+            }
           }
         },
         {
           "name": "Get Game By Id",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/games/1", "host": ["{{baseUrl}}"], "path": ["api", "games", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/games/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "games",
+                "1"
+              ]
+            }
           }
         },
         {
           "name": "Update Game",
           "request": {
             "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"title\": \"UNO Updated\",\n  \"status\": \"active\",\n  \"maxPlayers\": 6\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/games/1", "host": ["{{baseUrl}}"], "path": ["api", "games", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/games/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "games",
+                "1"
+              ]
+            }
           }
         },
         {
           "name": "Delete Game",
           "request": {
             "method": "DELETE",
-            "url": { "raw": "{{baseUrl}}/api/games/1", "host": ["{{baseUrl}}"], "path": ["api", "games", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/games/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "games",
+                "1"
+              ]
+            }
           }
         }
       ]
@@ -115,83 +232,252 @@
           "name": "Join Game",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
-            "url": { "raw": "{{baseUrl}}/api/games/1/join", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "join"] }
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/games/1/join",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "games",
+                "1",
+                "join"
+              ]
+            }
           }
         },
         {
           "name": "Player Ready",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
-            "url": { "raw": "{{baseUrl}}/api/games/1/ready", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "ready"] }
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/games/1/ready",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "games",
+                "1",
+                "ready"
+              ]
+            }
           }
         },
         {
           "name": "Start Game",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
-            "url": { "raw": "{{baseUrl}}/api/games/1/start", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "start"] }
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/games/1/start",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "games",
+                "1",
+                "start"
+              ]
+            }
           }
         },
         {
           "name": "Leave Game",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
-            "url": { "raw": "{{baseUrl}}/api/games/1/leave", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "leave"] }
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/games/1/leave",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "games",
+                "1",
+                "leave"
+              ]
+            }
           }
         },
         {
           "name": "End Game",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
-            "url": { "raw": "{{baseUrl}}/api/games/1/end", "host": ["{{baseUrl}}"], "path": ["api", "games", "1", "end"] }
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/games/1/end",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "games",
+                "1",
+                "end"
+              ]
+            }
           }
         },
         {
           "name": "Deal Cards (Req 1)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
-            "body": { "mode": "raw", "raw": "{ \"cardsPerPlayer\": 7 }" },
-            "url": { "raw": "{{baseUrl}}/api/games/2/deal", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "deal"] }
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"cardsPerPlayer\": 7 }"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/games/2/deal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "games",
+                "2",
+                "deal"
+              ]
+            }
           }
         },
         {
           "name": "Play Card (Req 2)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
-            "body": { "mode": "raw", "raw": "{ \"color\": \"red\", \"value\": \"5\" }" },
-            "url": { "raw": "{{baseUrl}}/api/games/2/play", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "play"] }
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"color\": \"red\", \"value\": \"5\" }"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/games/2/play",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "games",
+                "2",
+                "play"
+              ]
+            }
           }
         },
         {
           "name": "Draw Card (Req 3)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
-            "url": { "raw": "{{baseUrl}}/api/games/2/draw", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "draw"] }
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/games/2/draw",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "games",
+                "2",
+                "draw"
+              ]
+            }
           }
         },
         {
           "name": "Say UNO (Req 4)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
-            "url": { "raw": "{{baseUrl}}/api/games/2/uno", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "uno"] }
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/games/2/uno",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "games",
+                "2",
+                "uno"
+              ]
+            }
           }
         },
         {
           "name": "Challenge UNO (Req 5)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
-            "body": { "mode": "raw", "raw": "{ \"challengedUserId\": 2 }" },
-            "url": { "raw": "{{baseUrl}}/api/games/2/challenge-uno", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "challenge-uno"] }
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"challengedUserId\": 2 }"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/games/2/challenge-uno",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "games",
+                "2",
+                "challenge-uno"
+              ]
+            }
           }
         }
       ]
@@ -203,50 +489,160 @@
           "name": "Get Game State",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/games/2/state", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "state"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/games/2/state",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "games",
+                "2",
+                "state"
+              ]
+            }
           }
         },
         {
           "name": "Get Game Players",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/games/2/players", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "players"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/games/2/players",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "games",
+                "2",
+                "players"
+              ]
+            }
           }
         },
         {
           "name": "Get Current Player",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/games/2/current-player", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "current-player"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/games/2/current-player",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "games",
+                "2",
+                "current-player"
+              ]
+            }
           }
         },
         {
           "name": "Get Top Card",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/games/2/top-card", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "top-card"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/games/2/top-card",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "games",
+                "2",
+                "top-card"
+              ]
+            }
           }
         },
         {
           "name": "Get Game Scores",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/games/2/scores", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "scores"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/games/2/scores",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "games",
+                "2",
+                "scores"
+              ]
+            }
           }
         },
         {
           "name": "Get My Hand (Req 9)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
-            "url": { "raw": "{{baseUrl}}/api/games/2/hand", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "hand"] }
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/games/2/hand",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "games",
+                "2",
+                "hand"
+              ]
+            }
           }
         },
         {
           "name": "Get Game History (Req 10)",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/games/2/history", "host": ["{{baseUrl}}"], "path": ["api", "games", "2", "history"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/games/2/history",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "games",
+                "2",
+                "history"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Unready Player (waiting room)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"gameId\": 2\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/games/:id/unready",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "games",
+                ":id",
+                "unready"
+              ]
+            }
           }
         }
       ]
@@ -258,45 +654,103 @@
           "name": "Create Card",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"color\": \"blue\",\n  \"value\": \"3\",\n  \"gameId\": 2\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/cards", "host": ["{{baseUrl}}"], "path": ["api", "cards"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/cards",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards"
+              ]
+            }
           }
         },
         {
           "name": "Get All Cards",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/cards", "host": ["{{baseUrl}}"], "path": ["api", "cards"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/cards",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards"
+              ]
+            }
           }
         },
         {
           "name": "Get Card By Id",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/cards/1", "host": ["{{baseUrl}}"], "path": ["api", "cards", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "1"
+              ]
+            }
           }
         },
         {
           "name": "Update Card",
           "request": {
             "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"color\": \"green\",\n  \"value\": \"3\",\n  \"gameId\": 2\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/cards/1", "host": ["{{baseUrl}}"], "path": ["api", "cards", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "1"
+              ]
+            }
           }
         },
         {
           "name": "Delete Card",
           "request": {
             "method": "DELETE",
-            "url": { "raw": "{{baseUrl}}/api/cards/1", "host": ["{{baseUrl}}"], "path": ["api", "cards", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "1"
+              ]
+            }
           }
         }
       ]
@@ -308,45 +762,103 @@
           "name": "Create Score",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"playerId\": 1,\n  \"gameId\": 2,\n  \"score\": 200\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/scores", "host": ["{{baseUrl}}"], "path": ["api", "scores"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/scores",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "scores"
+              ]
+            }
           }
         },
         {
           "name": "Get All Scores",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/scores", "host": ["{{baseUrl}}"], "path": ["api", "scores"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/scores",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "scores"
+              ]
+            }
           }
         },
         {
           "name": "Get Score By Id",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/scores/1", "host": ["{{baseUrl}}"], "path": ["api", "scores", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/scores/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "scores",
+                "1"
+              ]
+            }
           }
         },
         {
           "name": "Update Score",
           "request": {
             "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"playerId\": 1,\n  \"gameId\": 2,\n  \"score\": 250\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/scores/1", "host": ["{{baseUrl}}"], "path": ["api", "scores", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/scores/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "scores",
+                "1"
+              ]
+            }
           }
         },
         {
           "name": "Delete Score",
           "request": {
             "method": "DELETE",
-            "url": { "raw": "{{baseUrl}}/api/scores/1", "host": ["{{baseUrl}}"], "path": ["api", "scores", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/scores/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "scores",
+                "1"
+              ]
+            }
           }
         }
       ]
@@ -358,24 +870,54 @@
           "name": "Register User",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"example_user\",\n  \"email\": \"example@example.com\",\n  \"password\": \"password123\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/auth/register", "host": ["{{baseUrl}}"], "path": ["api", "auth", "register"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            }
           }
         },
         {
           "name": "Login User",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"alice\",\n  \"password\": \"password123\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            }
           },
           "response": [],
           "event": [
@@ -400,16 +942,46 @@
           "name": "Logout User",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "url": { "raw": "{{baseUrl}}/api/auth/logout", "host": ["{{baseUrl}}"], "path": ["api", "auth", "logout"] }
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            }
           }
         },
         {
           "name": "Get Profile",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "url": { "raw": "{{baseUrl}}/api/auth/profile", "host": ["{{baseUrl}}"], "path": ["api", "auth", "profile"] }
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "profile"
+              ]
+            }
           }
         }
       ]
@@ -422,8 +994,29 @@
           "request": {
             "method": "CONNECT",
             "header": [],
-            "body": { "mode": "raw", "raw": "{ \"token\": \"{{accessToken}}\" }" },
-            "url": { "raw": "{{wsBaseUrl}}/socket.io/?EIO=4&transport=websocket", "host": ["{{wsBaseUrl}}"], "path": ["socket.io"], "query": [{ "key": "EIO", "value": "4" }, { "key": "transport", "value": "websocket" }] }
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"token\": \"{{accessToken}}\" }"
+            },
+            "url": {
+              "raw": "{{wsBaseUrl}}/socket.io/?EIO=4&transport=websocket",
+              "host": [
+                "{{wsBaseUrl}}"
+              ],
+              "path": [
+                "socket.io"
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "4"
+                },
+                {
+                  "key": "transport",
+                  "value": "websocket"
+                }
+              ]
+            }
           },
           "event": [
             {
@@ -443,14 +1036,37 @@
           "request": {
             "method": "CONNECT",
             "header": [],
-            "body": { "mode": "raw", "raw": "{ \"token\": \"{{accessToken}}\" }" },
-            "url": { "raw": "{{wsBaseUrl}}/socket.io/?EIO=4&transport=websocket", "host": ["{{wsBaseUrl}}"], "path": ["socket.io"], "query": [{ "key": "EIO", "value": "4" }, { "key": "transport", "value": "websocket" }] }
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"token\": \"{{accessToken}}\" }"
+            },
+            "url": {
+              "raw": "{{wsBaseUrl}}/socket.io/?EIO=4&transport=websocket",
+              "host": [
+                "{{wsBaseUrl}}"
+              ],
+              "path": [
+                "socket.io"
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "4"
+                },
+                {
+                  "key": "transport",
+                  "value": "websocket"
+                }
+              ]
+            }
           },
           "event": [
             {
               "listen": "socket:connected",
               "script": {
-                "exec": ["socket.emit('deal', { gameId: 2, options: { cardsPerPlayer: 7 } });"],
+                "exec": [
+                  "socket.emit('deal', { gameId: 2, options: { cardsPerPlayer: 7 } });"
+                ],
                 "type": "text/javascript"
               }
             }
@@ -461,14 +1077,37 @@
           "request": {
             "method": "CONNECT",
             "header": [],
-            "body": { "mode": "raw", "raw": "{ \"token\": \"{{accessToken}}\" }" },
-            "url": { "raw": "{{wsBaseUrl}}/socket.io/?EIO=4&transport=websocket", "host": ["{{wsBaseUrl}}"], "path": ["socket.io"], "query": [{ "key": "EIO", "value": "4" }, { "key": "transport", "value": "websocket" }] }
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"token\": \"{{accessToken}}\" }"
+            },
+            "url": {
+              "raw": "{{wsBaseUrl}}/socket.io/?EIO=4&transport=websocket",
+              "host": [
+                "{{wsBaseUrl}}"
+              ],
+              "path": [
+                "socket.io"
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "4"
+                },
+                {
+                  "key": "transport",
+                  "value": "websocket"
+                }
+              ]
+            }
           },
           "event": [
             {
               "listen": "socket:connected",
               "script": {
-                "exec": ["socket.emit('play-card', { gameId: 2, card: { color: 'red', value: '5' } });"],
+                "exec": [
+                  "socket.emit('play-card', { gameId: 2, card: { color: 'red', value: '5' } });"
+                ],
                 "type": "text/javascript"
               }
             }
@@ -479,14 +1118,37 @@
           "request": {
             "method": "CONNECT",
             "header": [],
-            "body": { "mode": "raw", "raw": "{ \"token\": \"{{accessToken}}\" }" },
-            "url": { "raw": "{{wsBaseUrl}}/socket.io/?EIO=4&transport=websocket", "host": ["{{wsBaseUrl}}"], "path": ["socket.io"], "query": [{ "key": "EIO", "value": "4" }, { "key": "transport", "value": "websocket" }] }
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"token\": \"{{accessToken}}\" }"
+            },
+            "url": {
+              "raw": "{{wsBaseUrl}}/socket.io/?EIO=4&transport=websocket",
+              "host": [
+                "{{wsBaseUrl}}"
+              ],
+              "path": [
+                "socket.io"
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "4"
+                },
+                {
+                  "key": "transport",
+                  "value": "websocket"
+                }
+              ]
+            }
           },
           "event": [
             {
               "listen": "socket:connected",
               "script": {
-                "exec": ["socket.emit('draw-card', 2);"],
+                "exec": [
+                  "socket.emit('draw-card', 2);"
+                ],
                 "type": "text/javascript"
               }
             }
@@ -497,14 +1159,37 @@
           "request": {
             "method": "CONNECT",
             "header": [],
-            "body": { "mode": "raw", "raw": "{ \"token\": \"{{accessToken}}\" }" },
-            "url": { "raw": "{{wsBaseUrl}}/socket.io/?EIO=4&transport=websocket", "host": ["{{wsBaseUrl}}"], "path": ["socket.io"], "query": [{ "key": "EIO", "value": "4" }, { "key": "transport", "value": "websocket" }] }
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"token\": \"{{accessToken}}\" }"
+            },
+            "url": {
+              "raw": "{{wsBaseUrl}}/socket.io/?EIO=4&transport=websocket",
+              "host": [
+                "{{wsBaseUrl}}"
+              ],
+              "path": [
+                "socket.io"
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "4"
+                },
+                {
+                  "key": "transport",
+                  "value": "websocket"
+                }
+              ]
+            }
           },
           "event": [
             {
               "listen": "socket:connected",
               "script": {
-                "exec": ["socket.emit('say-uno', 2);"],
+                "exec": [
+                  "socket.emit('say-uno', 2);"
+                ],
                 "type": "text/javascript"
               }
             }
@@ -515,25 +1200,184 @@
           "request": {
             "method": "CONNECT",
             "header": [],
-            "body": { "mode": "raw", "raw": "{ \"token\": \"{{accessToken}}\" }" },
-            "url": { "raw": "{{wsBaseUrl}}/socket.io/?EIO=4&transport=websocket", "host": ["{{wsBaseUrl}}"], "path": ["socket.io"], "query": [{ "key": "EIO", "value": "4" }, { "key": "transport", "value": "websocket" }] }
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"token\": \"{{accessToken}}\" }"
+            },
+            "url": {
+              "raw": "{{wsBaseUrl}}/socket.io/?EIO=4&transport=websocket",
+              "host": [
+                "{{wsBaseUrl}}"
+              ],
+              "path": [
+                "socket.io"
+              ],
+              "query": [
+                {
+                  "key": "EIO",
+                  "value": "4"
+                },
+                {
+                  "key": "transport",
+                  "value": "websocket"
+                }
+              ]
+            }
           },
           "event": [
             {
               "listen": "socket:connected",
               "script": {
-                "exec": ["socket.emit('challenge-uno', { gameId: 2, challengedUserId: 2 });"],
+                "exec": [
+                  "socket.emit('challenge-uno', { gameId: 2, challengedUserId: 2 });"
+                ],
                 "type": "text/javascript"
               }
             }
           ]
         }
       ]
+    },
+    {
+      "name": "Tracking & Utils",
+      "item": [
+        {
+          "name": "GET Health",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET Cache Stats",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/cache-stats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cache-stats"
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET Stats Requests",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/stats/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "stats",
+                "requests"
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET Stats Response Times",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/stats/response-times",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "stats",
+                "response-times"
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET Stats Status Codes",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/stats/status-codes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "stats",
+                "status-codes"
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET Stats Popular Endpoints",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/stats/popular-endpoints",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "stats",
+                "popular-endpoints"
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET Leaderboard (Req 11)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/stats/leaderboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "stats",
+                "leaderboard"
+              ]
+            }
+          }
+        }
+      ]
     }
   ],
   "variable": [
-    { "key": "baseUrl", "value": "http://localhost:3000" },
-    { "key": "wsBaseUrl", "value": "ws://localhost:3000" },
-    { "key": "accessToken", "value": "" }
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "wsBaseUrl",
+      "value": "ws://localhost:3000"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    }
   ]
 }
