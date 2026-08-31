@@ -9,3 +9,7 @@ logs/
 dist/
 coverage/
 api-logs.txt
+
+# JMeter load testing (reportes generados, no commiteados)
+jmeter/reports/
+jmeter/*.jtl
