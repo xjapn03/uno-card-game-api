@@ -668,6 +668,60 @@ Pipeline en `.gitlab-ci.yml` con 4 stages:
 
 ---
 
+## Load Testing (Apache JMeter)
+
+La API incluye planes de prueba de carga con **Apache JMeter** corriendo por Docker.
+Validan correctitud, performance y estabilidad bajo presion real (100 usuarios
+concurrentes).
+
+### Ejecucion
+
+```bash
+# Todos los planes (6 planes, ~10 min)
+docker compose --profile load-test up jmeter
+
+# Un plan especifico
+docker compose --profile load-test run jmeter jmeter -n \
+  -t /jmeter/tests/01-auth-load.jmx \
+  -l /jmeter/reports/results.jtl -e -o /jmeter/reports/report/
+
+# Mas usuarios (override)
+docker compose --profile load-test run jmeter jmeter -n \
+  -t /jmeter/tests/01-auth-load.jmx -Jthreads=200 \
+  -l /jmeter/reports/results.jtl -e -o /jmeter/reports/report/
+
+# Ver reportes HTML
+# Abrir: jmeter/reports/01-auth-report/index.html
+```
+
+### Planes de prueba
+
+| Archivo | Escenario | Threads | Duration | Que valida |
+|---|---|---|---|---|
+| `01-auth-load.jmx` | Login masivo | 100 | 90s | Rate limiter, JWT, registro idempotente |
+| `02-game-sessions-load.jmx` | Crear+unirse+start | 50 parejas | 120s | Concurrencia de sesiones, sin deadlocks |
+| `03-gameplay-load.jmx` | Play/draw/UNO | 30 partidas | 120s | Estado en memoria, sin corrupcion |
+| `04-read-endpoints-load.jmx` | Lecturas publicas | 100 | 60s | Caché LRU, performance N+1 fix |
+| `05-cache-tracking-load.jmx` | Caché HIT/MISS + tracking | 50 | 90s | Caché funciona, tracking registra |
+| `06-full-flow-load.jmx` | Flujo completo E2E | 20 | 180s | Register→login→play→finish |
+
+### Metricas clave
+
+- **Response Time**: P50, P90, P95, P99 (debe ser < 500ms para endpoints simples)
+- **Throughput**: requests/segundo (debe mantener > 50 req/s)
+- **Error Rate**: debe ser 0% para flujos normales (excepto rate limiter intencional)
+- **Apdex Score**: >= 0.9 (satisfactorio)
+
+### Diferencia con Grafana/Loki
+
+| | JMeter | Grafana/Loki |
+|---|---|---|
+| **Que es** | Load testing (simula carga) | Observabilidad (monitorea en real) |
+| **Cuando corre** | Antes de desplegar | 24/7 en produccion |
+| **Pregunta** | "¿Cuanto aguanta la app?" | "¿Que esta pasando ahora?" |
+
+---
+
 ## Logging y monitoreo (Req. 13)
 
 Winston genera **logs JSON estructurados** (una linea parseable por evento) a consola
