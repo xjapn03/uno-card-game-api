@@ -227,7 +227,7 @@
 
       <!-- ====== Main Thread Group: 100 threads, ramp-up 5s, duration 60s ====== -->
       <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="Read Endpoints Load - 100 Users" enabled="true">
-        <intProp name="ThreadGroup.num_threads">${__P(threads,100)}</intProp>
+        <intProp name="ThreadGroup.num_threads">100</intProp>
         <intProp name="ThreadGroup.ramp_time">5</intProp>
         <boolProp name="ThreadGroup.scheduler">true</boolProp>
         <stringProp name="ThreadGroup.duration">60</stringProp>

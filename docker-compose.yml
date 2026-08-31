@@ -168,20 +168,20 @@ services:
     environment:
       JMETER_TARGET: api
       JMETER_PORT: 3000
-    command: >
-      bash -c "
-        echo '=== JMeter: esperando a que la API este lista... ===' &&
-        sleep 10 &&
-        echo '=== JMeter: ejecutando planes de prueba ===' &&
-        jmeter -n -t /jmeter/tests/01-auth-load.jmx -l /jmeter/reports/01-auth-results.jtl -e -o /jmeter/reports/01-auth-report/ &&
-        jmeter -n -t /jmeter/tests/02-game-sessions-load.jmx -l /jmeter/reports/02-sessions-results.jtl -e -o /jmeter/reports/02-sessions-report/ &&
-        jmeter -n -t /jmeter/tests/03-gameplay-load.jmx -l /jmeter/reports/03-gameplay-results.jtl -e -o /jmeter/reports/03-gameplay-report/ &&
-        jmeter -n -t /jmeter/tests/04-read-endpoints-load.jmx -l /jmeter/reports/04-read-results.jtl -e -o /jmeter/reports/04-read-report/ &&
-        jmeter -n -t /jmeter/tests/05-cache-tracking-load.jmx -l /jmeter/reports/05-cache-results.jtl -e -o /jmeter/reports/05-cache-report/ &&
-        jmeter -n -t /jmeter/tests/06-full-flow-load.jmx -l /jmeter/reports/06-flow-results.jtl -e -o /jmeter/reports/06-flow-report/ &&
-        echo '=== JMeter: todos los planes completados ===' &&
-        echo '=== Reportes en: ./jmeter/reports/ ==='
-      "
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        echo "=== JMeter: esperando a que la API este lista... ==="
+        sleep 10
+        echo "=== JMeter: ejecutando planes de prueba ==="
+        jmeter -n -t /jmeter/tests/01-auth-load.jmx -l /jmeter/reports/01-auth-results.jtl -e -o /jmeter/reports/01-auth-report/
+        jmeter -n -t /jmeter/tests/02-game-sessions-load.jmx -l /jmeter/reports/02-sessions-results.jtl -e -o /jmeter/reports/02-sessions-report/
+        jmeter -n -t /jmeter/tests/03-gameplay-load.jmx -l /jmeter/reports/03-gameplay-results.jtl -e -o /jmeter/reports/03-gameplay-report/
+        jmeter -n -t /jmeter/tests/04-read-endpoints-load.jmx -l /jmeter/reports/04-read-results.jtl -e -o /jmeter/reports/04-read-report/
+        jmeter -n -t /jmeter/tests/05-cache-tracking-load.jmx -l /jmeter/reports/05-cache-results.jtl -e -o /jmeter/reports/05-cache-report/
+        jmeter -n -t /jmeter/tests/06-full-flow-load.jmx -l /jmeter/reports/06-flow-results.jtl -e -o /jmeter/reports/06-flow-report/
+        echo "=== JMeter: todos los planes completados ==="
+        echo "=== Reportes en: ./jmeter/reports/ ==="
 
 volumes:
   pgdata:         # persiste PostgreSQL entre reinicios

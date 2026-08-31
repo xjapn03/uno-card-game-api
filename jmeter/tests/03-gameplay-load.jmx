@@ -327,7 +327,7 @@
             </collectionProp>
             <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
             <boolProp name="Assertion.assume_success">false</boolProp>
-            <intProp name="Assertion.test_type">1|2</intProp>
+            <intProp name="Assertion.test_type">3</intProp>
           </ResponseAssertion>
           <hashTree/>
         </hashTree>
@@ -336,7 +336,7 @@
 
       <!-- ====== Main Thread Group: 30 threads, ramp-up 10s, duration 120s ====== -->
       <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="Gameplay Load - 30 Players" enabled="true">
-        <intProp name="ThreadGroup.num_threads">${__P(threads,30)}</intProp>
+        <intProp name="ThreadGroup.num_threads">30</intProp>
         <intProp name="ThreadGroup.ramp_time">10</intProp>
         <boolProp name="ThreadGroup.scheduler">true</boolProp>
         <stringProp name="ThreadGroup.duration">120</stringProp>
@@ -416,7 +416,7 @@
             </collectionProp>
             <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
             <boolProp name="Assertion.assume_success">false</boolProp>
-            <intProp name="Assertion.test_type">1|2|4</intProp>
+            <intProp name="Assertion.test_type">7</intProp>
           </ResponseAssertion>
           <hashTree/>
         </hashTree>
@@ -464,7 +464,7 @@
             </collectionProp>
             <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
             <boolProp name="Assertion.assume_success">false</boolProp>
-            <intProp name="Assertion.test_type">1|2</intProp>
+            <intProp name="Assertion.test_type">3</intProp>
           </ResponseAssertion>
           <hashTree/>
         </hashTree>

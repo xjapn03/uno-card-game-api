@@ -24,7 +24,7 @@
 
       <!-- ====== Main Thread Group: 50 threads, ramp-up 5s, duration 90s ====== -->
       <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="Cache &amp; Tracking Load - 50 Users" enabled="true">
-        <intProp name="ThreadGroup.num_threads">${__P(threads,50)}</intProp>
+        <intProp name="ThreadGroup.num_threads">50</intProp>
         <intProp name="ThreadGroup.ramp_time">5</intProp>
         <boolProp name="ThreadGroup.scheduler">true</boolProp>
         <stringProp name="ThreadGroup.duration">90</stringProp>

@@ -37,7 +37,7 @@
 
       <!-- ====== Thread Group: 100 usuarios, ramp-up 15s, duration 90s ====== -->
       <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="Auth Load - 100 Users" enabled="true">
-        <intProp name="ThreadGroup.num_threads">${__P(threads,100)}</intProp>
+        <intProp name="ThreadGroup.num_threads">100</intProp>
         <intProp name="ThreadGroup.ramp_time">15</intProp>
         <boolProp name="ThreadGroup.scheduler">true</boolProp>
         <stringProp name="ThreadGroup.duration">90</stringProp>
@@ -85,7 +85,7 @@
             </collectionProp>
             <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
             <boolProp name="Assertion.assume_success">false</boolProp>
-            <intProp name="Assertion.test_type">1|2</intProp>
+            <intProp name="Assertion.test_type">3</intProp>
           </ResponseAssertion>
           <hashTree/>
         </hashTree>
@@ -130,7 +130,7 @@
             </collectionProp>
             <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
             <boolProp name="Assertion.assume_success">false</boolProp>
-            <intProp name="Assertion.test_type">1|2</intProp>
+            <intProp name="Assertion.test_type">3</intProp>
           </ResponseAssertion>
           <hashTree/>
         </hashTree>
@@ -159,7 +159,7 @@
             </collectionProp>
             <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
             <boolProp name="Assertion.assume_success">false</boolProp>
-            <intProp name="Assertion.test_type">1|2</intProp>
+            <intProp name="Assertion.test_type">3</intProp>
           </ResponseAssertion>
           <hashTree/>
         </hashTree>

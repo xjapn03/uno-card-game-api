@@ -24,7 +24,7 @@
 
       <!-- ====== Main Thread Group: 20 threads, ramp-up 10s, duration 180s ====== -->
       <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="Full Flow E2E Load - 20 Users" enabled="true">
-        <intProp name="ThreadGroup.num_threads">${__P(threads,20)}</intProp>
+        <intProp name="ThreadGroup.num_threads">20</intProp>
         <intProp name="ThreadGroup.ramp_time">10</intProp>
         <boolProp name="ThreadGroup.scheduler">true</boolProp>
         <stringProp name="ThreadGroup.duration">180</stringProp>
@@ -327,7 +327,7 @@
             </collectionProp>
             <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
             <boolProp name="Assertion.assume_success">false</boolProp>
-            <intProp name="Assertion.test_type">1|2</intProp>
+            <intProp name="Assertion.test_type">3</intProp>
           </ResponseAssertion>
           <hashTree/>
         </hashTree>
@@ -405,7 +405,7 @@
             </collectionProp>
             <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
             <boolProp name="Assertion.assume_success">false</boolProp>
-            <intProp name="Assertion.test_type">1|2|4</intProp>
+            <intProp name="Assertion.test_type">7</intProp>
           </ResponseAssertion>
           <hashTree/>
         </hashTree>
