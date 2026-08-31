@@ -157,7 +157,7 @@ services:
   # Reportes HTML: ./jmeter/reports/ (gitignored)
   # Override de threads: -Jthreads=200  (o editar el .jmx)
   jmeter:
-    image: justb4/jmeter:5.6.3
+    image: alpine/jmeter:5.6.3
     container_name: uno-jmeter
     profiles: ["load-test"]
     depends_on:
