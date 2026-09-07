@@ -9,3 +9,6 @@ logs/
 dist/
 coverage/
 api-logs.txt
+
+# Suite E2E: estado del servidor bajo prueba y jti rastreados para la limpieza
+test/e2e/.tmp/

@@ -12,6 +12,7 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "test:e2e": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config test/e2e/jest.e2e.config.json",
     "migrate": "node scripts/migrate.js"
   },
   "dependencies": {
@@ -40,6 +41,10 @@
     "testEnvironment": "node",
     "roots": [
       "<rootDir>/test"
+    ],
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "<rootDir>/test/e2e/"
     ],
     "setupFiles": [
       "<rootDir>/test/setup-env.js"
