@@ -1,7 +1,5 @@
 # D.9 Laboratorio - Actividad #1: Pruebas End-to-End
 
-## D.9 Laboratorio - Actividad #1: Pruebas End-to-End
-
 **Estado:** Implementado en la rama `feature/e2e-tests` (pendiente de integracion via Merge Request a `develop`).
 
 Se ha implementado una suite completa de pruebas end-to-end (E2E) para el backend del proyecto Capstone UNO, cumpliendo con la rubrica del laboratorio de Programacion IV. La suite utiliza `fetch` nativo (Node 18+) y Jest para simular las interacciones reales de un usuario contra la API REST, verificando que los flujos de trabajo principales funcionan correctamente de principio a fin.
