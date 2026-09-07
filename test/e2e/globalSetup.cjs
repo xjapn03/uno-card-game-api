@@ -18,10 +18,10 @@
 // porque Jest ejecuta globalSetup y globalTeardown en procesos distintos.
 // ============================================================================
 
-import { spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
-import path from "node:path";
-import {
+const { spawn } = require("node:child_process");
+const { mkdirSync, writeFileSync } = require("node:fs");
+const path = require("node:path");
+const {
   PROJECT_ROOT,
   TMP_DIR,
   SERVER_STATE_FILE,
@@ -31,14 +31,10 @@ import {
   HEALTH_PATH,
   HEALTH_TIMEOUT_MS,
   HEALTH_POLL_MS,
-} from "./config.js";
+} = require("./config.cjs");
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/**
- * Sondea GET /health sin lanzar: devuelve el body parseado o null si no responde.
- * Se usa tanto para decidir si reutilizar como para esperar el arranque.
- */
 const probeHealth = async (baseUrl) => {
   try {
     const controller = new AbortController();
@@ -52,20 +48,13 @@ const probeHealth = async (baseUrl) => {
   }
 };
 
-/**
- * Espera a que /health responda 200 dentro del plazo. Devuelve el body.
- * Lanza un error con la salida capturada del servidor si nunca arranca: sin eso,
- * un fallo de conexion a la BD se veria como un simple "timeout" sin causa.
- */
 const waitForHealth = async (baseUrl, serverLogTail) => {
   const deadline = Date.now() + HEALTH_TIMEOUT_MS;
-
   while (Date.now() < deadline) {
     const health = await probeHealth(baseUrl);
     if (health) return health;
     await sleep(HEALTH_POLL_MS);
   }
-
   throw new Error(
     `[e2e] El servidor no respondio en ${baseUrl}${HEALTH_PATH} tras ${HEALTH_TIMEOUT_MS} ms.\n` +
       `Causas tipicas: PostgreSQL no alcanzable (DB_HOST/DB_PORT), puerto ocupado, o el .env mal configurado.\n` +
@@ -73,12 +62,6 @@ const waitForHealth = async (baseUrl, serverLogTail) => {
   );
 };
 
-/**
- * Lanza `node src/server.js` como proceso hijo en E2E_PORT.
- * Hereda el entorno (dotenv ya cargo .env en el proceso padre) y sobreescribe
- * PORT y LOG_LEVEL. Captura stdout/stderr en un buffer acotado para poder
- * mostrar la causa real si el arranque falla.
- */
 const spawnServer = () => {
   const logLines = [];
   const capture = (chunk) => {
@@ -103,7 +86,7 @@ const spawnServer = () => {
   return { child, tail: () => logLines.join("\n") };
 };
 
-export default async function globalSetup() {
+async function globalSetup() {
   mkdirSync(TMP_DIR, { recursive: true });
 
   const existing = await probeHealth(E2E_BASE_URL);
@@ -141,8 +124,9 @@ export default async function globalSetup() {
       `[e2e-setup] Servidor propio arriba en ${E2E_BASE_URL} (pid ${child.pid}, health: ${health.project ?? health.status}).`
     );
   } catch (error) {
-    // Si no arranco, no dejamos un proceso huerfano detras.
     child.kill("SIGKILL");
     throw error;
   }
 }
+
+module.exports = globalSetup;

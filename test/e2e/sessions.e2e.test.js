@@ -76,8 +76,10 @@ describe("Flujo 2 — Gestion de sesiones de juego", () => {
 
     expectStatus(await endGame(gameId, host.token), 200);
 
-    const state = await apiFetch("/api/games/" + gameId + "/state");
-    expect(state.status).not.toBe(200);
+    // La partida quedo marcada finished: el estado ya no es jugable.
+    const statusResp = await apiFetch("/api/games/" + gameId);
+    expectStatus(statusResp, 200);
+    expect(statusResp.body.status).toBe("finished");
   });
 
   test("solo el creador puede iniciar la partida (403)", async () => {

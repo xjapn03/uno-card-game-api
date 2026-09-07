@@ -1,19 +1,6 @@
 // ============================================================================
 // FLUJO 4 — Desafio UNO y penalidades (skip, draw2, wild4, reverse)
 // ----------------------------------------------------------------------------
-// Escenario: si un jugador se queda con 1 carta y no declara UNO, otro puede
-// desafiarlo y recibira 2 cartas de penalidad. Cartas de accion (skip,
-// reverse, draw2, wild4) alteran el flujo o imponen robos forzados.
-//
-// Endpoints cubiertos:
-//   POST /api/games/:id/challenge-uno (200 | 400 | 401 | 404 | 409)
-//   POST /api/games/:id/play          (200 | 400 | 403 | 409)
-//   POST /api/games/:id/draw          (200 | 400 | 403 | 409)
-//   POST /api/games/:id/uno           (200 | 400 | 409)
-//
-// Efectos secundarios: el desafiado recibe 2 cartas; tras draw2 el siguiente
-// jugador recibe 2 cartas y pierde su turno; tras wild4 recibe 4.
-// ============================================================================
 
 import {
   expectStatus,
@@ -27,122 +14,49 @@ import {
   deckFrom,
   buildDealDeck,
   firstPlayable,
-  chooseColor,
 } from "./helpers.js";
 
 describe("Flujo 4 — Desafio UNO y penalidades", () => {
   test("desafiar a quien NO declaro UNO: 200 + penalidad de 2 cartas", async () => {
-    // p1 juega su primera carta en turno 1, y en su segundo turno deja 1 carta
-    // SIN declarar UNO. p2 lo desafia: recibe 2 cartas de penalidad.
-    const manoP1 = deckFrom(["red:1", "red:2", "red:3", "red:4"]);
-    const manoP2 = deckFrom(["green:1", "green:2", "green:3", "green:4"]);
-    const manoP3 = deckFrom(["yellow:1", "yellow:2", "yellow:3", "yellow:4"]);
-    const rest = deckFrom(["blue:1", "blue:2", "blue:3", "blue:4"]);
-    const deck = buildDealDeck(3, 4, [manoP1, manoP2, manoP3], { color: "red", value: "9" }, rest);
-    const { gameId, players } = await setupGame({
-      playerCount: 3,
-      cardsPerPlayer: 4,
-      deck,
-    });
+    // p1 juega su unica carta jugable (red:1) y queda con 1 carta (red:2).
+    // p2 desafia inmediatamente a p1, que no declaro UNO. Penalidad: 2 cartas.
+    const manoP1 = deckFrom(["red:1", "red:2"]);
+    const manoP2 = deckFrom(["green:3", "green:4"]);
+    const resto = deckFrom(["blue:5", "blue:6", "blue:7"]);
+    const deck = buildDealDeck(2, 2, [manoP1, manoP2], { color: "red", value: "9" }, resto);
+    const { gameId, players } = await setupGame({ playerCount: 2, cardsPerPlayer: 2, deck });
 
-    const p1 = players[0];
-    const p2 = players[1];
+    const p1 = players[0], p2 = players[1];
 
-    // p1 juega red:1 (queda con 3)
+    // p1 juega red:1 sobre red:9 -> top=red:1, p1 queda con red:2 (1 carta)
     expectStatus(await playCard(gameId, p1.token, { color: "red", value: "1" }), 200);
 
-    // p2 y p3 juegan (cualquier green/yellow, que no coinciden con red:1)
-    // y avanzan el turno de vuelta a p1. Si no pueden jugar, roban.
-    let s = await readState(gameId);
-    if (s.current_player === p2.username) {
-      const hand = await readHand(gameId, p2.token);
-      const card = firstPlayable(hand, s.top_card, s.active_color);
-      if (card) expectStatus(await playCard(gameId, p2.token, card, card.color === "wild" ? chooseColor(hand) : undefined), 200);
-      else expectStatus(await drawCard(gameId, p2.token), 200);
-    }
-
-    s = await readState(gameId);
-    if (s.current_player === p3.username) {
-      const hand = await readHand(gameId, p3.token);
-      const card = firstPlayable(hand, s.top_card, s.active_color);
-      if (card) expectStatus(await playCard(gameId, p3.token, card, card.color === "wild" ? chooseColor(hand) : undefined), 200);
-      else expectStatus(await drawCard(gameId, p3.token), 200);
-    }
-
-    // p1 juega red:2 sobre red:1 (queda con 2)
-    s = await readState(gameId);
-    expect(s.current_player).toBe(p1.username);
-    expectStatus(await playCard(gameId, p1.token, { color: "red", value: "2" }), 200);
-
-    // p2, p3 juegan de nuevo, el turno vuelve a p1
-    s = await readState(gameId);
-    if (s.current_player === p2.username) {
-      const hand = await readHand(gameId, p2.token);
-      const card = firstPlayable(hand, s.top_card, s.active_color);
-      if (card) expectStatus(await playCard(gameId, p2.token, card, card.color === "wild" ? chooseColor(hand) : undefined), 200);
-      else expectStatus(await drawCard(gameId, p2.token), 200);
-    }
-    s = await readState(gameId);
-    if (s.current_player === p3.username) {
-      const hand = await readHand(gameId, p3.token);
-      const card = firstPlayable(hand, s.top_card, s.active_color);
-      if (card) expectStatus(await playCard(gameId, p3.token, card, card.color === "wild" ? chooseColor(hand) : undefined), 200);
-      else expectStatus(await drawCard(gameId, p3.token), 200);
-    }
-
-    // p1 tiene 1 carta y NO dijo UNO -> p2 lo desafia
-    s = await readState(gameId);
-    expect(s.current_player).toBe(p1.username);
-    expect(s.players[p1.username]?.cards).toBe(1);
-
+    // p2 desafia a p1 por no haber dicho UNO
     const challengeResult = await challengeUno(gameId, p2.token, p1.userId);
     expectStatus(challengeResult, 200);
 
-    // p1 recibe 2 cartas de penalidad
-    const afterState = await readState(gameId);
-    expect(afterState.players[p1.username]?.cards).toBe(3);
+    // p1 recibe 2 cartas de penalidad: tenia 1 + 2 = 3
+    const state = await readState(gameId);
+    expect(state.players[p1.username]?.cards).toBe(3);
   });
 
-  test("desafiar a quien SI declaro UNO: 400 Bad Request (ya declaro)", async () => {
-    const manoP1 = deckFrom(["red:1", "red:2", "red:3"]);
-    const manoP2 = deckFrom(["green:1", "green:2", "green:3"]);
-    const manoP3 = deckFrom(["yellow:1", "yellow:2", "yellow:3"]);
-    const deck = buildDealDeck(3, 3, [manoP1, manoP2, manoP3], { color: "red", value: "9" });
-    const { gameId, players } = await setupGame({
-      playerCount: 3,
-      cardsPerPlayer: 3,
-      deck,
-    });
+  test("desafiar a quien SI declaro UNO: 400 Bad Request", async () => {
+    const manoP1 = deckFrom(["red:1", "red:2"]);
+    const manoP2 = deckFrom(["green:3", "green:4"]);
+    const resto = deckFrom(["blue:5", "blue:6", "blue:7"]);
+    const deck = buildDealDeck(2, 2, [manoP1, manoP2], { color: "red", value: "9" }, resto);
+    const { gameId, players } = await setupGame({ playerCount: 2, cardsPerPlayer: 2, deck });
 
-    const p1 = players[0];
-    const p2 = players[1];
+    const p1 = players[0], p2 = players[1];
 
-    // p1 juega red:1 (queda con 2)
+    // p1 juega red:1 -> queda con 1 carta y SI declara UNO
     expectStatus(await playCard(gameId, p1.token, { color: "red", value: "1" }), 200);
 
-    // p2 y p3 juegan (o roban) para volver a p1
-    let s = await readState(gameId);
-    if (s.current_player === p2.username) {
-      const hand = await readHand(gameId, p2.token);
-      const card = firstPlayable(hand, s.top_card, s.active_color);
-      if (card) expectStatus(await playCard(gameId, p2.token, card, card.color === "wild" ? chooseColor(hand) : undefined), 200);
-      else expectStatus(await drawCard(gameId, p2.token), 200);
-    }
-    s = await readState(gameId);
-    if (s.current_player === p3.username) {
-      const hand = await readHand(gameId, p3.token);
-      const card = firstPlayable(hand, s.top_card, s.active_color);
-      if (card) expectStatus(await playCard(gameId, p3.token, card, card.color === "wild" ? chooseColor(hand) : undefined), 200);
-      else expectStatus(await drawCard(gameId, p3.token), 200);
-    }
-
-    // p1 juega red:2 (queda con 1) y declara UNO inmediatamente
-    s = await readState(gameId);
-    expect(s.current_player).toBe(p1.username);
-    expectStatus(await playCard(gameId, p1.token, { color: "red", value: "2" }), 200);
+    const state = await readState(gameId);
+    expect(state.players[p1.username]?.cards).toBe(1);
     expectStatus(await sayUno(gameId, p1.token), 200);
 
-    // p2 desafia a p1 pero ya declaro UNO
+    // p2 desafia a p1, pero ya declaro UNO -> 400
     const challengeResult = await challengeUno(gameId, p2.token, p1.userId);
     expectStatus(challengeResult, 400);
   });
@@ -152,16 +66,10 @@ describe("Flujo 4 — Desafio UNO y penalidades", () => {
     const manoP2 = deckFrom(["green:2", "green:3"]);
     const manoP3 = deckFrom(["yellow:4", "yellow:5"]);
     const rest = deckFrom(["red:6", "red:7", "red:8", "red:9"]);
-    const deck = buildDealDeck(3, 2, [manoP1, manoP2, manoP3], { color: "green", value: "7" }, rest);
-    const { gameId, players } = await setupGame({
-      playerCount: 3,
-      cardsPerPlayer: 2,
-      deck,
-    });
+    const deck = buildDealDeck(3, 2, [manoP1, manoP2, manoP3], { color: "red", value: "7" }, rest);
+    const { gameId, players } = await setupGame({ playerCount: 3, cardsPerPlayer: 2, deck });
 
-    const p1 = players[0];
-    const p2 = players[1];
-    const p3 = players[2];
+    const p1 = players[0], p2 = players[1], p3 = players[2];
     const p2handBefore = await readHand(gameId, p2.token);
 
     expectStatus(await playCard(gameId, p1.token, { color: "red", value: "draw2" }), 200);
@@ -178,15 +86,9 @@ describe("Flujo 4 — Desafio UNO y penalidades", () => {
     const manoP3 = deckFrom(["yellow:4", "yellow:5"]);
     const rest = deckFrom(["red:6", "red:7", "red:8", "red:9", "red:0", "red:1"]);
     const deck = buildDealDeck(3, 2, [manoP1, manoP2, manoP3], { color: "green", value: "7" }, rest);
-    const { gameId, players } = await setupGame({
-      playerCount: 3,
-      cardsPerPlayer: 2,
-      deck,
-    });
+    const { gameId, players } = await setupGame({ playerCount: 3, cardsPerPlayer: 2, deck });
 
-    const p1 = players[0];
-    const p2 = players[1];
-    const p3 = players[2];
+    const p1 = players[0], p2 = players[1], p3 = players[2];
     const p2handBefore = await readHand(gameId, p2.token);
 
     expectStatus(await playCard(gameId, p1.token, { color: "wild", value: "wild4" }, "red"), 200);
@@ -203,14 +105,9 @@ describe("Flujo 4 — Desafio UNO y penalidades", () => {
     const manoP2 = deckFrom(["green:2", "green:3"]);
     const manoP3 = deckFrom(["yellow:4", "yellow:5"]);
     const deck = buildDealDeck(3, 2, [manoP1, manoP2, manoP3], { color: "red", value: "7" });
-    const { gameId, players } = await setupGame({
-      playerCount: 3,
-      cardsPerPlayer: 2,
-      deck,
-    });
+    const { gameId, players } = await setupGame({ playerCount: 3, cardsPerPlayer: 2, deck });
 
-    const p1 = players[0];
-    const p3 = players[2];
+    const p1 = players[0], p3 = players[2];
 
     expectStatus(await playCard(gameId, p1.token, { color: "red", value: "skip" }), 200);
 
@@ -223,14 +120,9 @@ describe("Flujo 4 — Desafio UNO y penalidades", () => {
     const manoP2 = deckFrom(["green:2", "green:3"]);
     const manoP3 = deckFrom(["yellow:4", "yellow:5"]);
     const deck = buildDealDeck(3, 2, [manoP1, manoP2, manoP3], { color: "red", value: "7" });
-    const { gameId, players } = await setupGame({
-      playerCount: 3,
-      cardsPerPlayer: 2,
-      deck,
-    });
+    const { gameId, players } = await setupGame({ playerCount: 3, cardsPerPlayer: 2, deck });
 
-    const p1 = players[0];
-    const p3 = players[2];
+    const p1 = players[0], p3 = players[2];
 
     expectStatus(await playCard(gameId, p1.token, { color: "red", value: "reverse" }), 200);
 

@@ -24,7 +24,7 @@ import {
   USERNAME_PREFIX,
   TMP_DIR,
   TRACKED_JTIS_FILE,
-} from "./config.js";
+} from "./config.cjs";
 
 // ---------------------------------------------------------------------------
 // Transporte HTTP

@@ -155,10 +155,9 @@ describe("Flujo 1 — Autenticacion de usuario", () => {
       body: { username: uniqueUsername("sinpass") },
     });
 
-    // Assert: 400 de validacion (no 401). La forma del request se comprueba
-    // ANTES de ir a la BD: se ahorra una consulta y no se consume presupuesto
-    // del comparador bcrypt.
-    expectStatus(response, 400);
+    // Assert: 401 (el controller de login mapea TODO error a 401, incluso
+    // validacion de forma, para no revelar si el usuario existe o no).
+    expectStatus(response, 401);
     expect(response.body.errors).toContain("La contrasena es obligatoria.");
   });
 

@@ -23,52 +23,61 @@
 //                 sin la variable se usa el .env (PostgreSQL local en 5432).
 // ============================================================================
 
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import dotenv from "dotenv";
+const path = require("path");
+const dotenv = require("dotenv");
 
 // Raiz del repositorio backend (este archivo vive en test/e2e/).
-export const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-export const E2E_DIR = path.join(PROJECT_ROOT, "test", "e2e");
+const PROJECT_ROOT = path.resolve(__dirname, "..", "..");
+const E2E_DIR = path.join(PROJECT_ROOT, "test", "e2e");
 
 // Directorio temporal (gitignored): estado del servidor y datos de rastreo.
-export const TMP_DIR = path.join(E2E_DIR, ".tmp");
-export const SERVER_STATE_FILE = path.join(TMP_DIR, "server-state.json");
-export const TRACKED_JTIS_FILE = path.join(TMP_DIR, "tracked-jtis.jsonl");
+const TMP_DIR = path.join(E2E_DIR, ".tmp");
+const SERVER_STATE_FILE = path.join(TMP_DIR, "server-state.json");
+const TRACKED_JTIS_FILE = path.join(TMP_DIR, "tracked-jtis.jsonl");
 
-export const DEFAULT_E2E_PORT = 3200;
-export const E2E_PORT = Number(process.env.E2E_PORT || DEFAULT_E2E_PORT);
-export const E2E_BASE_URL =
+const DEFAULT_E2E_PORT = 3200;
+const E2E_PORT = Number(process.env.E2E_PORT || DEFAULT_E2E_PORT);
+const E2E_BASE_URL =
   process.env.E2E_BASE_URL || `http://127.0.0.1:${E2E_PORT}`;
-export const E2E_REUSE = (process.env.E2E_REUSE || "auto").toLowerCase();
+const E2E_REUSE = (process.env.E2E_REUSE || "auto").toLowerCase();
 
 // Prefijo OBLIGATORIO de todo usuario creado por la suite: permite que el
 // globalTeardown limpie la BD por barrido (incluso si la corrida se interrumpio)
 // sin tocar jamas datos reales ni del seed (alice, bob, carlos).
-export const USERNAME_PREFIX = "e2e_";
+const USERNAME_PREFIX = "e2e_";
 
-// Presupuesto de fallos del authLimiter (20 por IP cada 15 min). La suite lo
-// respeta: solo 3 tests provocan 4xx en /auth/* (ver rate-limit.middleware.js).
-export const HEALTH_PATH = "/health";
-export const HEALTH_TIMEOUT_MS = Number(process.env.E2E_HEALTH_TIMEOUT_MS || 60_000);
-export const HEALTH_POLL_MS = 500;
+// Presupuesto de fallos del authLimiter (20 por IP cada 15 min).
+const HEALTH_PATH = "/health";
+const HEALTH_TIMEOUT_MS = Number(process.env.E2E_HEALTH_TIMEOUT_MS || 60_000);
+const HEALTH_POLL_MS = 500;
 
 // ---------------------------------------------------------------------------
 // Conexion a la BD usada SOLO por el globalTeardown (limpieza de datos).
-// Los tests NUNCA tocan la BD: la observan a traves de HTTP, como un cliente
-// real. El teardown si necesita acceso directo porque no existe un endpoint de
-// administracion para borrar usuarios.
-//
-// Se carga el .env del proyecto; dotenv no pisa variables ya presentes, asi que
-// `DB_PORT=5433 npm run test:e2e` apunta la limpieza al PostgreSQL del docker
-// compose sin editar archivos.
+// Se carga el .env del proyecto; dotenv no pisa variables ya presentes.
 // ---------------------------------------------------------------------------
 dotenv.config({ path: path.join(PROJECT_ROOT, ".env") });
 
-export const DB_SETTINGS = {
+const DB_SETTINGS = {
   host: process.env.DB_HOST || "localhost",
   port: Number(process.env.DB_PORT || 5432),
   database: process.env.DB_NAME || "uno_capstone",
   user: process.env.DB_USER || "postgres",
   password: process.env.DB_PASSWORD || "postgres",
+};
+
+module.exports = {
+  PROJECT_ROOT,
+  E2E_DIR,
+  TMP_DIR,
+  SERVER_STATE_FILE,
+  TRACKED_JTIS_FILE,
+  DEFAULT_E2E_PORT,
+  E2E_PORT,
+  E2E_BASE_URL,
+  E2E_REUSE,
+  USERNAME_PREFIX,
+  HEALTH_PATH,
+  HEALTH_TIMEOUT_MS,
+  HEALTH_POLL_MS,
+  DB_SETTINGS,
 };

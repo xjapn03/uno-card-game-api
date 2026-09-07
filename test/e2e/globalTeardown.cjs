@@ -21,19 +21,18 @@
 // importa modelos ni repositorios del servidor.
 // ============================================================================
 
-import { readFileSync, rmSync, existsSync } from "node:fs";
-import pg from "pg";
-import {
+const { readFileSync, rmSync, existsSync } = require("node:fs");
+const pg = require("pg");
+const {
   TMP_DIR,
   SERVER_STATE_FILE,
   TRACKED_JTIS_FILE,
   USERNAME_PREFIX,
   DB_SETTINGS,
-} from "./config.js";
+} = require("./config.cjs");
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Apaga el proceso hijo lanzado por globalSetup (SIGTERM y, si insiste, SIGKILL). */
 const killSpawnedServer = async () => {
   if (!existsSync(SERVER_STATE_FILE)) return;
 
@@ -44,27 +43,24 @@ const killSpawnedServer = async () => {
     return;
   }
 
-  // Si el servidor era externo (reutilizado), NO es nuestro: no lo matamos.
   if (!state?.spawned || !state.pid) return;
 
   try {
     process.kill(state.pid, "SIGTERM");
-    // Espera breve a que libere el puerto; si sigue vivo, se fuerza.
     for (let attempt = 0; attempt < 10; attempt += 1) {
       await sleep(200);
       try {
-        process.kill(state.pid, 0); // lanza si el proceso ya no existe
+        process.kill(state.pid, 0);
       } catch {
         return;
       }
     }
     process.kill(state.pid, "SIGKILL");
   } catch {
-    // El proceso ya termino por su cuenta: nada que hacer.
+    // proceso ya termino
   }
 };
 
-/** Lee los jti que la suite revoco con POST /auth/logout (uno por linea). */
 const readTrackedJtis = () => {
   if (!existsSync(TRACKED_JTIS_FILE)) return [];
   return readFileSync(TRACKED_JTIS_FILE, "utf8")
@@ -73,13 +69,6 @@ const readTrackedJtis = () => {
     .filter(Boolean);
 };
 
-
-/**
- * Borra los datos creados por la suite en orden seguro de FK.
- * Todo el SQL esta parametrizado y acotado por el prefijo `e2e_`.
- * @param {string[]} trackedJtis
- * @returns {Promise<{users:number, games:number, jtis:number}>} filas afectadas
- */
 const cleanDatabase = async (trackedJtis) => {
   const client = new pg.Client(DB_SETTINGS);
   await client.connect();
@@ -92,8 +81,6 @@ const cleanDatabase = async (trackedJtis) => {
     const counts = { users: userIds.length, games: 0, jtis: 0 };
     if (userIds.length === 0 && trackedJtis.length === 0) return counts;
 
-    // Partidas tocadas por la suite: las que creo un usuario de test o en las que
-    // participo. Ambas rutas se cubren para no dejar salas huerfanas.
     const games =
       userIds.length > 0
         ? await client.query(
@@ -107,7 +94,6 @@ const cleanDatabase = async (trackedJtis) => {
     counts.games = gameIds.length;
 
     if (gameIds.length > 0) {
-      // scores referencia players y games: se borra primero (hoja del grafo).
       await client.query(
         `DELETE FROM scores WHERE "gameId" = ANY($1::int[])
            OR "playerId" IN (SELECT id FROM players WHERE "userId" = ANY($2::int[]))`,
@@ -121,8 +107,6 @@ const cleanDatabase = async (trackedJtis) => {
     if (userIds.length > 0) {
       await client.query('DELETE FROM game_players WHERE "userId" = ANY($1::int[])', [userIds]);
       await client.query('DELETE FROM players WHERE "userId" = ANY($1::int[])', [userIds]);
-      // api_tracking guarda el userId como texto: se limpian las metricas de la
-      // suite para no inflar las estadisticas reales del endpoint de tracking.
       await client.query('DELETE FROM api_tracking WHERE "userId" = ANY($1::text[])', [
         userIds.map(String),
       ]);
@@ -143,7 +127,7 @@ const cleanDatabase = async (trackedJtis) => {
   }
 };
 
-export default async function globalTeardown() {
+async function globalTeardown() {
   await killSpawnedServer();
 
   const trackedJtis = readTrackedJtis();
@@ -154,16 +138,14 @@ export default async function globalTeardown() {
         `${counts.jtis} token(s) en blacklist.`
     );
   } catch (error) {
-    // La corrida ya termino: un fallo de limpieza no debe enmascarar los
-    // resultados de los tests. Se avisa y se conserva el rastreo para reintentar.
     console.warn(
-      "[e2e-teardown] No se pudo limpiar la BD (PostgreSQL caido o credenciales incorrectas):",
+      "[e2e-teardown] No se pudo limpiar la BD:",
       error.message
     );
     return;
   }
 
-  // Solo se borra el rastreo si la limpieza tuvo exito; si fallo, la proxima
-  // corrida vuelve a intentarlo (auto-sanacion, igual que la suite del frontend).
   rmSync(TMP_DIR, { recursive: true, force: true });
 }
+
+module.exports = globalTeardown;
