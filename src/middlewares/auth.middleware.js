@@ -1,11 +1,10 @@
-import jwt from "jsonwebtoken";
-import { isTokenBlacklisted } from "../repositories/blacklisted-token.repository.js";
-import { env } from "../config/env.js";
+import { verifyToken } from "./jwt.js";
+import { logger } from "../config/logger.js";
 
-const { verify } = jwt;
-
-// Middleware de autenticacion: extrae el Bearer token, verifica su firma
+// Middleware de autenticacion HTTP: extrae el Bearer token, verifica su firma
 // y comprueba que no haya sido revocado en la blacklist (logout).
+// La verificacion vive en verifyToken (src/middlewares/jwt.js), compartida
+// con el middleware de socket.io (Req. 12) -> DRY.
 
 export const authenticate = async (req, res, next) => {
   const authHeader = req.headers.authorization;
@@ -17,12 +16,7 @@ export const authenticate = async (req, res, next) => {
   const token = authHeader.slice("Bearer ".length);
 
   try {
-    const payload = verify(token, env.jwtSecret);
-
-    const blacklisted = await isTokenBlacklisted(payload.jti);
-    if (blacklisted) {
-      return res.status(401).json({ error: "Token invalido." });
-    }
+    const payload = await verifyToken(token);
 
     req.user = {
       userId: payload.userId,
@@ -33,7 +27,10 @@ export const authenticate = async (req, res, next) => {
     };
     return next();
   } catch (error) {
-    console.error("JWT verification failed:", error.message);
-    return res.status(401).json({ error: "Token invalido o expirado." });
+    logger.error("JWT verification failed", { message: error.message });
+    // Distingue "revocado" (verifyToken lanza "Token invalido.") de "firma invalida".
+    return res
+      .status(401)
+      .json({ error: error?.message === "Token invalido." ? "Token invalido." : "Token invalido o expirado." });
   }
 };

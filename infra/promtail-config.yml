@@ -1,0 +1,39 @@
+# Configuracion de Promtail: descubrimiento de contenedores via docker.sock.
+# Lee el stdout del contenedor "uno-api" (logs JSON de winston), los parsea y
+# los envia a Loki (servicio "loki" del docker-compose).
+server:
+  http_listen_port: 9080
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  - job_name: uno-api
+    # Descubre los contenedores Docker y filtra por container_name "uno-api".
+    docker_sd_configs:
+      - host: unix:///var/run/docker.sock
+        refresh_interval: 5s
+        filters:
+          - name: name
+            values: ["uno-api"]
+    relabel_configs:
+      - source_labels: ["__meta_docker_container_name"]
+        regex: "/(.*)"
+        target_label: container
+      - source_labels: ["__meta_docker_container_log_stream"]
+        target_label: stream
+    pipeline_stages:
+      # Parsear la linea JSON que emite winston -> campos level/message/timestamp.
+      - json:
+          expressions:
+            level: level
+            message: message
+            timestamp: timestamp
+            statusCode: statusCode
+      # Usar el timestamp del propio log (RFC3339Nano acepta milisegundos).
+      - timestamp:
+          source: timestamp
+          format: RFC3339Nano
+      # Etiquetar por nivel para filtrar en Grafana (LogQL: {level="error"}).
+      - labels:
+          level:

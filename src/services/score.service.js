@@ -5,6 +5,7 @@ import {
   updateScoreById,
   deleteScoreById,
 } from "../repositories/score.repository.js";
+import { findPlayerById } from "../repositories/player.repository.js";
 import { ForeignKeyViolationError } from "../errors/index.js";
 import { validateScoreData } from "../validators/score.validator.js";
 
@@ -23,6 +24,20 @@ const toResult = async (operation) => {
     }
     throw error;
   }
+};
+
+// H23: verifica que el score pertenezca al usuario autenticado (via su
+// perfil de Player). Devuelve el error 403/404 o null si puede continuar.
+const assertScoreOwner = async (scoreId, requestingUserId) => {
+  const score = await findScoreById(scoreId);
+  if (!score) {
+    return { success: false, errors: ["Score no encontrado."] };
+  }
+  const player = await findPlayerById(score.playerId);
+  if (!player || player.userId !== requestingUserId) {
+    return { success: false, statusCode: 403, errors: ["No puedes modificar un score ajeno."] };
+  }
+  return null;
 };
 
 export const registerScore = async (scoreData) => {
@@ -47,11 +62,15 @@ export const getScore = async (id) => {
   return { success: true, data: score };
 };
 
-export const editScore = async (id, scoreData) => {
+export const editScore = async (id, scoreData, requestingUserId) => {
   const { isValid, errors } = validateScoreData(scoreData);
   if (!isValid) {
     return { success: false, errors };
   }
+
+  // H23: solo el dueno del score (via su Player) puede modificarlo.
+  const ownershipError = await assertScoreOwner(id, requestingUserId);
+  if (ownershipError) return ownershipError;
 
   const result = await toResult(() => updateScoreById(id, scoreData));
   if (!result.success) {
@@ -65,7 +84,11 @@ export const editScore = async (id, scoreData) => {
   return result;
 };
 
-export const removeScore = async (id) => {
+export const removeScore = async (id, requestingUserId) => {
+  // H23: solo el dueno del score puede eliminarlo.
+  const ownershipError = await assertScoreOwner(id, requestingUserId);
+  if (ownershipError) return ownershipError;
+
   const wasDeleted = await deleteScoreById(id);
   if (!wasDeleted) {
     return { success: false, errors: ["Score no encontrado."] };

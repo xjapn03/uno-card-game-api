@@ -9,6 +9,7 @@ import {
   createGameForUser,
   joinGame,
   setPlayerReady,
+  setPlayerUnready,
   startGame,
   leaveGame,
   endGame,
@@ -19,7 +20,12 @@ import {
   getCurrentPlayer,
   getTopCard,
   getGameScores,
+  getPlayerHand,
+  getGameHistory,
 } from "../services/game-state.service.js";
+import { dealCardsForGame } from "../services/deck.service.js";
+import { playCard, drawCard } from "../services/turn.service.js";
+import { sayUno, challengeUno } from "../services/uno-call.service.js";
 
 // Capa de presentacion: traduce HTTP <-> logica de negocio.
 // No contiene reglas de negocio ni acceso a datos.
@@ -74,6 +80,26 @@ export const getGameScoresHandler = async (req, res) => {
   return res.status(200).json(result.data);
 };
 
+export const getPlayerHandHandler = async (req, res) => {
+  const result = await getPlayerHand(req.params.id, req.user.userId);
+
+  if (!result.success) {
+    return res.status(result.statusCode).json({ errors: result.errors });
+  }
+
+  return res.status(200).json(result.data);
+};
+
+export const getGameHistoryHandler = async (req, res) => {
+  const result = await getGameHistory(req.params.id);
+
+  if (!result.success) {
+    return res.status(result.statusCode).json({ errors: result.errors });
+  }
+
+  return res.status(200).json(result.data);
+};
+
 export const createGameSessionHandler = async (req, res) => {
   const result = await createGameForUser(req.body, req.user);
 
@@ -104,6 +130,17 @@ export const setPlayerReadyHandler = async (req, res) => {
   return res.status(200).json(result.data);
 };
 
+// H35: quitar el "listo" (misma validacion que ready, flag invertido).
+export const setPlayerUnreadyHandler = async (req, res) => {
+  const result = await setPlayerUnready(req.params.id, req.user);
+
+  if (!result.success) {
+    return res.status(result.statusCode).json({ errors: result.errors });
+  }
+
+  return res.status(200).json(result.data);
+};
+
 export const startGameHandler = async (req, res) => {
   const result = await startGame(req.params.id, req.user);
 
@@ -126,6 +163,56 @@ export const leaveGameHandler = async (req, res) => {
 
 export const endGameHandler = async (req, res) => {
   const result = await endGame(req.params.id, req.user);
+
+  if (!result.success) {
+    return res.status(result.statusCode).json({ errors: result.errors });
+  }
+
+  return res.status(200).json(result.data);
+};
+
+export const dealGameHandler = async (req, res) => {
+  const result = await dealCardsForGame(req.params.id, req.body || {});
+
+  if (!result.success) {
+    return res.status(result.statusCode).json({ errors: result.errors });
+  }
+
+  return res.status(200).json(result.data);
+};
+
+export const playCardHandler = async (req, res) => {
+  const result = await playCard(req.params.id, req.user.userId, req.body, req.body?.chosenColor);
+
+  if (!result.success) {
+    return res.status(result.statusCode).json({ errors: result.errors });
+  }
+
+  return res.status(200).json(result.data);
+};
+
+export const drawCardHandler = async (req, res) => {
+  const result = await drawCard(req.params.id, req.user.userId);
+
+  if (!result.success) {
+    return res.status(result.statusCode).json({ errors: result.errors });
+  }
+
+  return res.status(200).json(result.data);
+};
+
+export const sayUnoHandler = async (req, res) => {
+  const result = await sayUno(req.params.id, req.user.userId);
+
+  if (!result.success) {
+    return res.status(result.statusCode).json({ errors: result.errors });
+  }
+
+  return res.status(200).json(result.data);
+};
+
+export const challengeUnoHandler = async (req, res) => {
+  const result = await challengeUno(req.params.id, req.user.userId, req.body?.challengedUserId);
 
   if (!result.success) {
     return res.status(result.statusCode).json({ errors: result.errors });

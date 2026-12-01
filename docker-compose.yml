@@ -1,0 +1,154 @@
+# ============================================================================
+# docker-compose: levanta la API (UNO) + PostgreSQL listos para usar.
+# ----------------------------------------------------------------------------
+# Uso:
+#   docker compose up --build          # construye y levanta
+#   docker compose logs -f api         # logs JSON (winston) de la API
+#   curl http://localhost:3000/health  # healthcheck
+#
+# Variables con defaults (se pueden sobrescribir en un archivo .env junto al
+# compose):
+#   DB_USER / DB_PASSWORD / DB_NAME / DB_SEED / JWT_SECRET / LOG_LEVEL
+#
+# Para modo produccion: NODE_ENV=production y DB_SEED=false.
+# ============================================================================
+
+services:
+  db:
+    # H54: version menor fijada (PostgreSQL 16.15) — builds reproducibles.
+    image: postgres:16.15-alpine
+    container_name: uno-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-uno_capstone}
+    ports:
+      # Puerto del HOST (5433) -> 5432 del contenedor. Se usa 5433 para no
+      # chocar con un PostgreSQL local que ya ocupe el 5432 del host.
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-uno_capstone}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: uno-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy   # espera a que PostgreSQL este listo
+    environment:
+      NODE_ENV: development           # desarrollo: permite el seed
+      PORT: 3000
+      DB_HOST: db                     # nombre del servicio (no localhost)
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-uno_capstone}
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}   # H24: en produccion es OBLIGATORIO
+                                              # (nunca "postgres"; el servidor aborta)
+      DB_SEED: ${DB_SEED:-false}       # H52: false por defecto; el seed es idempotente
+                                       # (no borra datos). Reset total EXPLICITO:
+                                       # DB_SEED=true DB_RESET=true (solo dev).
+      JWT_SECRET: ${JWT_SECRET:-dev-secret}   # H24: en produccion es OBLIGATORIO
+                                              # (nunca "dev-secret"; el servidor aborta)
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # CORS: localhost + IP de red local (para probar desde mobile/dispositivos).
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173,http://192.168.1.11:5173}
+    ports:
+      # API (HTTP + WebSocket) expuesta al host.
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 25s
+      retries: 3
+
+  # --- Frontend (SPA Vite -> nginx con reverse proxy) ----------------------
+  frontend:
+    build:
+      context: ../uno-capstone-frontend
+      dockerfile: Dockerfile
+      args:
+        # H53: REST y SOCKET al MISMO origen (nginx proxea /api y /socket.io
+        # con upgrade). Sin VITE_SOCKET_URL el cliente se conecta al origen
+        # que lo sirve: no hay IPs de LAN hardcodeadas en el build.
+        VITE_API_URL: /api
+    container_name: uno-frontend
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "5173:80" # nginx (SPA) expuesto al host
+    healthcheck:
+      # 127.0.0.1 (no "localhost") para evitar resolver a ::1: nginx escucha
+      # en IPv4 y wget a ::1 daba "connection refused".
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # --- Observabilidad: Grafana Loki + Promtail + Grafana ------------------
+  # Detras de --profile observability: para pruebas de usuario no arrancan.
+  #   docker compose --profile observability up -d
+  # Flujo de logs: uno-api (stdout JSON) -> promtail (lee docker.sock) -> loki
+  # -> grafana (UI en http://localhost:3001, admin/admin).
+
+  loki:
+    image: grafana/loki:2.9.10
+    container_name: uno-loki
+    restart: unless-stopped
+    profiles: ["observability"]
+    ports:
+      - "3100:3100" # API de Loki (para consultas/curl)
+    volumes:
+      - ./infra/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki-data:/loki
+    command: -config.file=/etc/loki/local-config.yaml
+
+  promtail:
+    image: grafana/promtail:2.9.10
+    container_name: uno-promtail
+    restart: unless-stopped
+    profiles: ["observability"]
+    depends_on:
+      - loki
+    volumes:
+      - ./infra/promtail-config.yml:/etc/promtail/config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock # lee los logs de los contenedores
+    command: -config.file=/etc/promtail/config.yml
+
+  grafana:
+    image: grafana/grafana:10.4.5
+    container_name: uno-grafana
+    restart: unless-stopped
+    profiles: ["observability"]
+    depends_on:
+      - loki
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      # H56: admin/admin es SOLO para desarrollo local. NUNCA exponer este
+      # servicio a una red publica sin cambiar credenciales (o sin un proxy
+      # de autenticacion delante); en una demo se apaga con el profile.
+      # Datasource y dashboards provisionados desde ./infra/grafana
+      GF_PATHS_PROVISIONING: /etc/grafana/provisioning
+    ports:
+      - "3001:3000" # UI de Grafana (3000 del host lo ocupa la API)
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+
+volumes:
+  pgdata:         # persiste PostgreSQL entre reinicios
+  loki-data:      # persiste los logs indexados en Loki
+  grafana-data:   # persiste usuarios/paneles de Grafana

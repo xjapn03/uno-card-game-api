@@ -22,6 +22,14 @@ export const findPlayerById = async (id) => {
   return toPlainObject(player);
 };
 
+// H9: resuelve N players con UNA query (WHERE id IN (...)); /scores resolvia
+// un findPlayerById por score (N+1).
+export const findPlayersByIds = async (ids) => {
+  if (!ids || ids.length === 0) return [];
+  const players = await Player.findAll({ where: { id: ids } });
+  return R.map(toPlainObject, players);
+};
+
 export const findPlayerByUserId = async (userId) => {
   const player = await Player.findOne({ where: { userId } });
   return toPlainObject(player);

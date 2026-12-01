@@ -22,6 +22,9 @@ export const Score = sequelize.define(
     timestamps: true,
     createdAt: "timestamp",
     updatedAt: false,
+    // H30: una sola victoria por (jugador, partida) — impide scores duplicados
+    // aunque dos eventos concurrentes intenten finalizar la misma partida.
+    indexes: [{ unique: true, fields: ["gameId", "playerId"] }],
   }
 );
 
