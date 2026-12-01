@@ -1,5 +1,5 @@
 {
-  "name": "uno-capstone",
+  "name": "uno-card-game-api",
   "version": "0.1.0",
   "description": "Backend funcional en Node.js para el juego de cartas UNO - Capstone Programacion 4",
   "main": "src/server.js",
